@@ -1,7 +1,7 @@
 // Laskennan testit (node --test). Vain synteettistä dataa.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other, queue, lineups, plusMinus, rebOff } from '../src/core/game.js';
+import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other, queue, lineups, plusMinus, rebOff, insertChild, resolve } from '../src/core/game.js';
 
 /** Ottelu, jossa tapahtumat annetaan ilman id:tä ja jaksoa (oletus Q1). */
 function game(events, period = 'Q1') {
@@ -156,4 +156,24 @@ test('rebOff: hyökkäyslevypallo vain oman ohiheiton tai -vapaaheiton jälkeen'
   assert.equal(rebOff(game([{ type: 'ft', team: 'away', pid: 'a1', made: false }, { type: 'foul', team: 'home', pid: 'h1' }]), 'away'), true);
   assert.equal(rebOff(game([shot('home', 'h1', 2, false), { type: 'reb', team: 'home', pid: 'h2', off: true }]), 'home'), false);
   assert.equal(rebOff(game([shot('home', 'h1', 2, false), shot('home', 'h1', 2, true)]), 'home'), false);
+});
+
+test('insertChild: täydennys emon ja sen aiempien liitosten perään, emon jaksoon', () => {
+  const g = game([shot('home', 'h1', 2, false, { open: ['reb'] }), { type: 'ast', team: 'home', pid: 'h2', parent: 1 }, shot('away', 'a1', 2, true)]);
+  g.events[2].period = 'Q2';
+  const r = insertChild(g, 1, { type: 'reb', team: 'home', pid: 'h2', off: true });
+  assert.deepEqual(g.events.map(e => e.id), [1, 2, r.id, 3]);
+  assert.equal(r.period, 'Q1');
+  assert.equal(r.parent, 1);
+  assert.throws(() => insertChild(g, 99, { type: 'reb', team: 'home', pid: null }));
+});
+
+test('resolve: aukko poistuu ja tyhjä lista katoaa; jono päivittyy', () => {
+  const g = game([shot('home', null, 2, true, { open: ['pid', 'ast'] })]);
+  assert.equal(stats(g).tot.home.pts, 2);
+  resolve(g, 1, 'pid');
+  assert.deepEqual(g.events[0].open, ['ast']);
+  resolve(g, 1, 'ast');
+  assert.equal('open' in g.events[0], false);
+  assert.equal(queue(g).length, 0);
 });

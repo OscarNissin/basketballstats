@@ -18,6 +18,7 @@
 </style>
 <style>
 :root{
+  --warn:#8A5A00; --warn-bg:#FFF4D6;
   --bg:#EEF1F4; --surface:#FFFFFF; --ink:#17202B; --muted:#5D6B7A; --line:#CBD3DC;
   --home:#1D4E9E; --away:#B8322A; --maple:#E4B97F; --maple-line:#6B4423; --paint:#D9A867;
   --ok:#1E7A46; --miss:#5D6B7A; --sel:#F2C230;
@@ -30,10 +31,11 @@
   :root:not([data-theme="light"]){
     --bg:#141A21; --surface:#1E262F; --ink:#E8EDF2; --muted:#9AA8B6; --line:#334150;
     --home:#6A9BEE; --away:#E8746A; --maple:#B48C5A; --maple-line:#3A2410; --paint:#A47D4E;
-    --ok:#2E9A5C; --miss:#55636F; color-scheme:dark;
+    --ok:#2E9A5C; --miss:#55636F; --warn:#F5C451; --warn-bg:#3A2E10; color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
+  --warn:#F5C451; --warn-bg:#3A2E10;
   --bg:#141A21; --surface:#1E262F; --ink:#E8EDF2; --muted:#9AA8B6; --line:#334150;
   --home:#6A9BEE; --away:#E8746A; --maple:#B48C5A; --maple-line:#3A2410; --paint:#A47D4E;
   --ok:#2E9A5C; --miss:#55636F; color-scheme:dark;
@@ -107,6 +109,13 @@ main#view{max-width:1400px;margin:auto;padding:12px}
 .big.blkd{background:var(--ink);color:var(--surface)}
 .big.skip{background:var(--bg);color:var(--ink);border:1px solid var(--line);font-size:19px;line-height:1.1}
 .big.on{box-shadow:inset 0 0 0 4px var(--sel)}
+.big small{display:block;font-family:"Barlow",system-ui,sans-serif;font-weight:600;font-size:13px;opacity:.85}
+.big.later{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn);font-size:21px}
+.big:disabled{opacity:.4;cursor:default}
+.ask.fill{border-color:var(--warn)}
+.btn.warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn);font-weight:700}
+.badge{font-size:12px;font-weight:700;color:var(--warn);background:var(--warn-bg);padding:3px 8px;border-radius:999px;flex:none}
+.openw{color:var(--warn);font-size:13px}
 .pl:disabled{opacity:.35;cursor:default}
 .tapring{fill:none;stroke:var(--sel);stroke-width:16;pointer-events:none}
 .act:active,.pl:active:not(:disabled),.big:active{transform:translateY(1px)}
@@ -212,7 +221,7 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate, rebOff } from './src/core/game.js';
+import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate, rebOff, queue, insertChild, resolve } from './src/core/game.js';
 const KEY = 'bbstats-v1', LANGKEY = 'bbstats-lang';
 const ACTS = ['reb','stl','foul','ast'];
 
@@ -226,6 +235,9 @@ const L = {
     actSub: {reb:'HL / PL päätellään', stl:'riistäjä → menettäjä', foul:'→ kehen tehtiin', ast:'myös heiton jälkeen'}, ftGroup:'Vapaaheitto',
     shotQ:'Heitto: tulos ja heittäjä', blocked:'Torjuttu', blockQ:'Kuka torjui?', kindLabel:'Heittotapa', stlQ:'Riisto: kuka?', onlyTov:'Pelkkä menetys', tovQ:'Kuka menetti pallon?',
     pickHint:'Valitse pelaaja listasta.', pickHintTeam:'Valitse pelaaja tai Joukkue.',
+    later:'Myöhemmin', laterNeedsTeam:'Valitse joukkueen Joukkue-nappi: heittäjä täydennetään myöhemmin.', changeRes:'vaihda', back:'Takaisin kirjaukseen', skipNow:'Ohita nyt', none:'Ei',
+    queueBtn: n => `Täydennettävät (${n})`, fillCtx: (n, per, d) => `Täydennettävät: ${n} jäljellä · ${per} · ${d}`, allFilled:'Kaikki täydennetty', openBadge:'kesken',
+    openWhat: {pid:'heittäjä?', ast:'syöttö?', reb:'levypallo?', blk:'torjuja?', tov:'menettäjä?', fd:'kehen virhe tehtiin?'},
     kinds: {layup:'Lay-up', jump:'Hyppyheitto', dunk:'Donkki', hook:'Koukku', floater:'Floater', tip:'Tip-in'},
     made:'Sisään', missed:'Ohi', cancel:'Peruuta', close:'Sulje', points: v => v + ' pistettä',
     whoShot:'Kuka heitti?', who: l => l + ': kuka?',
@@ -265,6 +277,9 @@ const L = {
     actSub: {reb:'off./def. inferred', stl:'stealer → loser', foul:'→ who was fouled', ast:'also after a shot'}, ftGroup:'Free throw',
     shotQ:'Shot: result and shooter', blocked:'Blocked', blockQ:'Who blocked it?', kindLabel:'Shot type', stlQ:'Steal: who?', onlyTov:'Turnover only', tovQ:'Who lost the ball?',
     pickHint:'Pick a player from the list.', pickHintTeam:'Pick a player or Team.',
+    later:'Later', laterNeedsTeam:'Pick the Team button of the shooting team: the shooter is filled in later.', changeRes:'change', back:'Back to recording', skipNow:'Skip for now', none:'None',
+    queueBtn: n => `To complete (${n})`, fillCtx: (n, per, d) => `To complete: ${n} left · ${per} · ${d}`, allFilled:'Everything completed', openBadge:'open',
+    openWhat: {pid:'shooter?', ast:'assist?', reb:'rebound?', blk:'blocker?', tov:'who lost it?', fd:'who was fouled?'},
     kinds: {layup:'Layup', jump:'Jump shot', dunk:'Dunk', hook:'Hook', floater:'Floater', tip:'Tip-in'},
     made:'Made', missed:'Missed', cancel:'Cancel', close:'Close', points: v => v + ' points',
     whoShot:'Who took the shot?', who: l => l + ': who?',
@@ -344,7 +359,7 @@ function toast(msg){ const el = $('#toast'); el.textContent = msg; el.classList.
 
 function add(ev){ ev.id = S.seq++; ev.period = S.period; S.events.push(ev); save(); renderAll(); return ev; }
 function removeEv(id){ S.events = S.events.filter(e => e.id !== id && e.parent !== id); save(); renderAll(); }
-function describe(e){ const f = T.d[e.type]; return f ? f(pname(e.team, e.pid), e) : pname(e.team, e.pid); }
+function describe(e){ const w = e.open?.includes('pid') ? S[e.team].name + ' #?' : pname(e.team, e.pid), f = T.d[e.type]; return f ? f(w, e) : w; }
 
 
 /* ---------- Court (FIBA half court, units = cm) ---------- */
@@ -422,14 +437,17 @@ function closeSheet(){ $('#overlay').hidden = true; $('#sheet').innerHTML = ''; 
 
 /* ---------- Kirjausvirta ----------
    Kysymys näytetään oikean sarakkeen yläosassa toimintonappien paikalla (sama korkeus, joten pelaajalista ei liiku),
-   ja vastaus valitaan aina pelaajalistasta. F = null: toimintonapit.
-   F.q === 'shot': {x, y, pts, kind, fb, teams, team, pid, res}; tallennetaan, kun sekä tulos että heittäjä on valittu.
-   Muuten: {title, ctx, teams, exclude, allowTeam, skip, on(team, pid), onSkip()}. */
-let F = null;
+   ja vastaus valitaan aina pelaajalistasta. Alarivin sarakkeet pysyvät samoina: 2. = Myöhemmin / Ohita nyt, 3. = Ei / Peruuta.
+   F = null: toimintonapit.
+   F.q === 'shot': {x, y, pts, kind, fb, teams, team, pid, res}; tallennetaan, kun tulos ja heittäjä (tai Myöhemmin) on valittu.
+   Muuten: {title, ctx, teams, exclude, allowTeam, skip, on(team, pid), onSkip(), later()}; täydennyksessä lisäksi fill ja ev.
+   Myöhemmin jättää tapahtumaan aukon (open), joka täydennetään Täydennettävät-napista. */
+let F = null, fillSkip = null;
 
 function rec(ev){ const e = add(ev); toast(describe(e)); return e; }
 function ask(o){ F = Object.assign({teams:['home','away'], skip:T.cancel}, o); renderAll(); focusIn('.ask [data-act]'); }
 function focusIn(q){ const b = document.querySelector(q); if (b) b.focus({preventScroll:true}); }
+function openItem(e, k){ e.open = [...(e.open || []), k]; save(); }
 
 function startShot(x, y, teamHint){
   const pre = sel && sel.pid && (!teamHint || sel.team === teamHint) ? sel : null;
@@ -439,35 +457,38 @@ function startShot(x, y, teamHint){
 }
 function answer(t, pid){
   if (F.q === 'shot') {
-    if (!pid) return;
-    F.team = t; F.pid = pid;
+    F.team = t; F.pid = pid; F.deferred = !pid;   // Joukkue = heittäjä täydennetään myöhemmin
     if (F.res) commitShot(); else { renderAll(); focusIn('.ask [data-act="res"]'); }
     return;
   }
   const f = F; F = null; f.on(t, pid); if (!F) renderAll();
 }
 function skip(){ const f = F; F = null; if (f && f.onSkip) f.onSkip(); else renderAll(); }
+function later(){
+  if (F.q === 'shot') { F.team = F.team || F.teams[0]; F.pid = null; commitShot(); return; }
+  const f = F; F = null; f.later(); if (!F) renderAll();
+}
 
 function commitShot(){
   const p = F; F = null;
-  const ev = rec({type:'shot', team:p.team, pid:p.pid, pts:p.pts, kind:p.kind, fb:p.fb, made: p.res === 'made', x:p.x, y:p.y});
+  const ev = rec(Object.assign({type:'shot', team:p.team, pid:p.pid, pts:p.pts, kind:p.kind, fb:p.fb, made: p.res === 'made', x:p.x, y:p.y}, p.pid ? {} : {open:['pid']}));
   const ctx = describe(ev);
   if (p.res === 'made') {
     if (S[p.team].players.some(q => q.id !== p.pid))
-      ask({title:T.assistQ, ctx, teams:[p.team], exclude:p.pid, skip:T.noAssist, on:(t, pid) => rec({type:'ast', team:t, pid, parent:ev.id})});
+      ask({title:T.assistQ, ctx, teams:[p.team], exclude:p.pid, skip:T.noAssist, on:(t, pid) => rec({type:'ast', team:t, pid, parent:ev.id}), later:() => openItem(ev, 'ast')});
   } else if (p.res === 'blk') {
     ask({title:T.blockQ, ctx, teams:[other(p.team)], skip:T.noFd,
-         on:(t, pid) => { rec({type:'blk', team:t, pid, parent:ev.id}); askReb(ev, ctx); }, onSkip:() => askReb(ev, ctx)});
+         on:(t, pid) => { rec({type:'blk', team:t, pid, parent:ev.id}); askReb(ev, ctx); }, onSkip:() => askReb(ev, ctx), later:() => { openItem(ev, 'blk'); askReb(ev, ctx); }});
   } else askReb(ev, ctx);
 }
 function askReb(ev, ctx){
-  ask({title:T.reboundQ, ctx, allowTeam:true, skip:T.noReb, on:(t, pid) => rec({type:'reb', team:t, pid, off: t === ev.team, parent:ev.id})});
+  ask({title:T.reboundQ, ctx, allowTeam:true, skip:T.noReb, on:(t, pid) => rec({type:'reb', team:t, pid, off: t === ev.team, parent:ev.id}), later:() => openItem(ev, 'reb')});
 }
 
 function action(v){
-  const askFd = e => { if (S[other(e.team)].players.length) ask({title:T.fdQ, ctx:describe(e), teams:[other(e.team)], skip:T.noFd, on:(t, pid) => rec({type:'fd', team:t, pid, parent:e.id})}); };
+  const askFd = e => { if (S[other(e.team)].players.length) ask({title:T.fdQ, ctx:describe(e), teams:[other(e.team)], skip:T.noFd, on:(t, pid) => rec({type:'fd', team:t, pid, parent:e.id}), later:() => openItem(e, 'fd')}); };
   const askTov = (teams, parent, skipLabel) => ask({title:T.tovQ, ctx: parent ? describe(parent) : '', teams, allowTeam:true, skip:skipLabel,
-    on:(t, pid) => rec(Object.assign({type:'tov', team:t, pid}, parent ? {parent:parent.id} : {}))});
+    on:(t, pid) => rec(Object.assign({type:'tov', team:t, pid}, parent ? {parent:parent.id} : {})), later: parent ? () => openItem(parent, 'tov') : undefined});
   const o = {
     ftm: {title:T.who(T.acts.ftm), on:(t, pid) => rec({type:'ft', team:t, pid, made:true})},
     ftx: {title:T.who(T.acts.ftx), on:(t, pid) => rec({type:'ft', team:t, pid, made:false})},
@@ -480,20 +501,55 @@ function action(v){
   else { sel = null; ask(o); }
 }
 
+/* Täydennys: vanhin aukko ensin. "Ohita nyt" jättää aukon jonoon (vain tällä kierroksella ohi), "Ei" toteaa, ettei tietoa ole. */
+const openCount = () => queue(S).reduce((n, e) => n + (e.open || []).length, 0);
+function startFill(){ fillSkip = new Set(); sel = null; fillNext(); }
+function fillNext(){
+  const items = [];
+  for (const e of queue(S)) for (const k of e.open || []) if (!fillSkip.has(e.id + ':' + k)) items.push({e, k});
+  if (!items.length) { F = null; fillSkip = null; if (!openCount()) toast(T.allFilled); renderAll(); return; }
+  const {e, k} = items[0];
+  const q = {pid:{title:T.whoShot, teams:[e.team]}, ast:{title:T.assistQ, teams:[e.team], exclude:e.pid},
+             reb:{title:T.reboundQ, allowTeam:true}, blk:{title:T.blockQ, teams:[other(e.team)]},
+             tov:{title:T.tovQ, teams:[other(e.team)], allowTeam:true}, fd:{title:T.fdQ, teams:[other(e.team)]}}[k];
+  ask(Object.assign(q, {fill:true, ev:e, ctx:T.fillCtx(items.length, T.period(e.period), describe(e)), skip: k === 'pid' ? T.noFd : T.none,
+    on:(t, pid) => { fillAnswer(e, k, t, pid); fillNext(); },
+    onSkip:() => { resolve(S, e.id, k); save(); fillNext(); },
+    later:() => { fillSkip.add(e.id + ':' + k); fillNext(); }}));
+}
+function fillAnswer(e, k, t, pid){
+  if (k === 'pid') e.pid = pid;
+  else {
+    const type = k === 'ast' || k === 'reb' || k === 'blk' || k === 'tov' ? k : 'fd';
+    const c = insertChild(S, e.id, Object.assign({type, team:t, pid}, k === 'reb' ? {off: t === e.team} : {}));
+    toast(describe(c));
+  }
+  resolve(S, e.id, k); save();
+}
+
 function askPanel(){
   if (F.q === 'shot') {
     const res = [['made', T.made, 'made'], ['miss', T.missed, 'miss'], ['blk', T.blocked, 'blkd']];
-    return `<section class="ask" aria-labelledby="ask-h">
-      <div class="askhead"><h2 id="ask-h">${F.pid ? esc(pname(F.team, F.pid)) : T.shotQ}</h2><button class="btn sm" data-act="skip">${T.cancel}</button></div>
-      <div class="askopts"><div class="seg" role="group">${[2,3].map(v => `<button class="segb ${F.pts === v ? 'on' : ''}" data-act="pts" data-v="${v}" aria-pressed="${F.pts === v}" aria-label="${T.points(v)}">${v}p</button>`).join('')}</div>
+    const opts = `<div class="askopts"><div class="seg" role="group">${[2,3].map(v => `<button class="segb ${F.pts === v ? 'on' : ''}" data-act="pts" data-v="${v}" aria-pressed="${F.pts === v}" aria-label="${T.points(v)}">${v}p</button>`).join('')}</div>
         <select id="kind" aria-label="${T.kindLabel}">${KINDS.map(k => `<option value="${k}" ${F.kind === k ? 'selected' : ''}>${T.kinds[k]}</option>`).join('')}</select>
-        <button class="chip ${F.fb ? 'on' : ''}" data-act="fb" aria-pressed="${F.fb}">${T.fb}</button></div>
-      <div class="bigrow3">${res.map(([v, l, c]) => `<button class="big ${c} ${F.res === v ? 'on' : ''}" data-act="res" data-v="${v}" aria-pressed="${F.res === v}">${l}</button>`).join('')}</div></section>`;
+        <button class="chip ${F.fb ? 'on' : ''}" data-act="fb" aria-pressed="${F.fb}">${T.fb}</button></div>`;
+    if (F.res && !F.pid) {
+      const r = res.find(x => x[0] === F.res);
+      return `<section class="ask" aria-labelledby="ask-h">
+        <div class="askhead"><h2 id="ask-h">${T.whoShot}</h2><button class="btn sm" data-act="skip">${T.cancel}</button></div>${opts}
+        <div class="bigrow3"><button class="big ${r[2]} on" data-act="unres" aria-label="${T.changeRes}: ${r[1]}">${r[1]}<small>${T.changeRes}</small></button>
+          <button class="big later" data-act="later" ${F.team || F.teams.length === 1 ? '' : `disabled title="${T.laterNeedsTeam}"`}>${T.later}</button><span></span></div></section>`;
+    }
+    return `<section class="ask" aria-labelledby="ask-h">
+      <div class="askhead"><h2 id="ask-h">${F.pid ? esc(pname(F.team, F.pid)) : T.shotQ}</h2><button class="btn sm" data-act="skip">${T.cancel}</button></div>${opts}
+      <div class="bigrow3">${res.map(([v, l, c]) => `<button class="big ${c}" data-act="res" data-v="${v}">${l}</button>`).join('')}</div></section>`;
   }
-  return `<section class="ask" aria-labelledby="ask-h">
+  return `<section class="ask ${F.fill ? 'fill' : ''}" aria-labelledby="ask-h">
     <div class="askhead"><div>${F.ctx ? `<p class="ctx">${esc(F.ctx)}</p>` : ''}<h2 id="ask-h">${esc(F.title)}</h2></div></div>
     <p class="askhint">${F.allowTeam ? T.pickHintTeam : T.pickHint}</p>
-    <div class="bigrow3"><span></span><span></span><button class="big skip" data-act="skip">${esc(F.skip)}</button></div></section>`;
+    <div class="bigrow3">${F.fill ? `<button class="big skip" data-act="back">${T.back}</button>` : '<span></span>'}
+      ${F.later ? `<button class="big later" data-act="later">${F.fill ? T.skipNow : T.later}</button>` : '<span></span>'}
+      <button class="big skip" data-act="skip">${esc(F.skip)}</button></div></section>`;
 }
 function actsPanel(){
   return `<div class="acts"><div class="ftpair" role="group" aria-label="${T.ftGroup}">${['ftm','ftx'].map(v => `<button class="act ${v}" data-act="stat" data-v="${v}">${T.acts[v]}</button>`).join('')}</div>
@@ -501,8 +557,10 @@ function actsPanel(){
 }
 function panelTop(){ return F ? askPanel() : actsPanel(); }
 function tapRing(){
-  if (!F || F.q !== 'shot') return '';
-  const full = FULL_MQ.matches, p = full ? toFull({team:F.teams[0], period:S.period, x:F.x, y:F.y}) : F;
+  const e = F && (F.q === 'shot' ? F : F.ev && F.ev.type === 'shot' ? F.ev : null);
+  if (!e) return '';
+  const team = F.q === 'shot' ? F.teams[0] : e.team;
+  const p = FULL_MQ.matches ? toFull({team, period:S.period, x:e.x, y:e.y}) : e;
   return `<circle class="tapring" cx="${p.x}" cy="${p.y}" r="70"/>`;
 }
 
@@ -553,7 +611,7 @@ function renderHeader(){
 function rosterCol(t, st){
   const live = F && F.teams.includes(t);
   const isOn = pid => F ? (F.q === 'shot' && F.team === t && F.pid === pid) : !!(sel && sel.team === t && sel.pid === pid);
-  const dis = pid => F ? (!live || (pid ? pid === F.exclude : (F.q === 'shot' || !F.allowTeam))) : false;
+  const dis = pid => F ? (!live || (pid ? pid === F.exclude : !(F.q === 'shot' || F.allowTeam))) : false;
   return `<div><h3 class="tname ${t}">${esc(S[t].name)}</h3><div class="plist">
     ${S[t].players.map(p => { const s = st[t][p.id]; const on = isOn(p.id);
       return `<button class="pl ${t} ${on ? 'on' : ''} ${s.pf >= 5 ? 'out' : ''}" data-act="sel" data-team="${t}" data-pid="${p.id}" aria-pressed="${on}" ${dis(p.id) ? 'disabled' : ''}>
@@ -628,12 +686,12 @@ function renderShots(){
 
 function logItem(e, compact){
   const del = compact ? `<button class="ib" data-act="del" data-id="${e.id}" aria-label="${T.remove}: ${esc(describe(e))}">✕</button>` : `<button class="btn sm" data-act="del" data-id="${e.id}">${T.remove}</button>`;
-  return `<li class="${e.parent ? 'child' : ''}"><span class="per">${e.period.replace('Q','')}</span><span class="dot ${e.team}"></span><span class="tx">${esc(describe(e))}</span>${del}</li>`;
+  return `<li class="${e.parent ? 'child' : ''}"><span class="per">${e.period.replace('Q','')}</span><span class="dot ${e.team}"></span><span class="tx">${esc(describe(e))}${e.open?.length ? `<br><span class="openw">${e.open.map(k => T.openWhat[k]).join(', ')}</span>` : ''}</span>${e.open?.length ? `<span class="badge">${T.openBadge}</span>` : ''}${del}</li>`;
 }
 function recentCard(n){
   const items = S.events.slice(-n).reverse().map(e => logItem(e, true)).join('');
   return `<section class="recent" aria-labelledby="recent-h"><div class="rh"><h2 id="recent-h">${T.recent}</h2><div>
-    <button class="btn sm" data-act="undo" ${S.events.length ? '' : 'disabled'}>${T.undo}</button><button class="btn sm" data-act="tab" data-v="log">${T.all}</button></div></div>
+    ${openCount() ? `<button class="btn sm warn" data-act="fill">${T.queueBtn(openCount())}</button>` : ''}<button class="btn sm" data-act="undo" ${S.events.length ? '' : 'disabled'}>${T.undo}</button><button class="btn sm" data-act="tab" data-v="log">${T.all}</button></div></div>
     ${items ? `<ul class="log">${items}</ul>` : `<p class="empty">${T.logEmpty}</p>`}</section>`;
 }
 function renderLog(){
@@ -654,7 +712,11 @@ const H = {
   sel: d => { const pid = d.pid || null; if (F) return answer(d.team, pid); sel = (sel && sel.team === d.team && sel.pid === pid) ? null : {team: d.team, pid}; renderAll(); },
   stat: d => action(d.v),
   skip: () => skip(),
-  res: d => { F.res = d.v; if (F.pid) commitShot(); else { renderAll(); focusIn('.side-panel .pl:not(:disabled)'); } },
+  later: () => later(),
+  unres: () => { F.res = null; renderAll(); focusIn('.ask [data-act="res"]'); },
+  back: () => { F = null; fillSkip = null; renderAll(); },
+  fill: () => startFill(),
+  res: d => { F.res = d.v; if (F.pid || F.deferred) commitShot(); else { renderAll(); focusIn('.side-panel .pl:not(:disabled)'); } },
   undo: () => { F = null; const e = S.events[S.events.length - 1]; if (!e) return; const txt = describe(e); removeEv(e.id); toast(T.undone + txt); },
   close: () => closeSheet(),
   pts: d => { F.pts = +d.v; renderAll(); },
