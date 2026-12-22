@@ -166,6 +166,52 @@ export function migrate(g) {
   return g;
 }
 
+const TYPES = ['shot', 'ft', 'reb', 'ast', 'stl', 'blk', 'tov', 'foul', 'fd', 'lineup', 'sub'];
+const OPEN = ['pid', 'ast', 'reb', 'blk', 'tov', 'fd'];
+export const FILE_FORMAT = 'bbstats-ottelu';
+export const LIMITS = { players: 60, events: 10000, bytes: 5000000 };
+
+/**
+ * Tarkistaa muualta (tiedosto, vanha osoite) tulevan ottelun ennen käyttöä: rakenne, rajat ja kenttien tyypit, koska arvoja
+ * käytetään sellaisenaan laskennassa ja kenttäkuvan SVG:ssä. Muuntaa nykyiseen malliin. Virheen viesti on koodi: 'invalid'.
+ * @param {any} g @returns {Game}
+ */
+export function checkGame(g) {
+  const ok = /** @param {boolean} c */ c => { if (!c) throw new Error('invalid'); };
+  const strs = /** @param {any} a */ a => a === undefined || (Array.isArray(a) && a.length <= LIMITS.players && a.every(x => typeof x === 'string'));
+  const num = /** @param {any} n */ n => typeof n === 'number' && Number.isFinite(n);
+  ok(!!g && typeof g === 'object' && Array.isArray(g.events) && g.events.length <= LIMITS.events);
+  for (const t of ['home', 'away']) {
+    const team = g[t];
+    ok(!!team && typeof team.name === 'string' && Array.isArray(team.players) && team.players.length <= LIMITS.players);
+    for (const p of team.players) ok(!!p && typeof p.id === 'string' && typeof p.num === 'string' && typeof p.name === 'string');
+  }
+  migrate(g);
+  for (const e of g.events) {
+    ok(!!e && Number.isInteger(e.id) && TYPES.includes(e.type) && (e.team === 'home' || e.team === 'away') && PERIODS.includes(e.period));
+    ok((e.pid === null || e.pid === undefined || typeof e.pid === 'string') && (e.parent === undefined || Number.isInteger(e.parent)));
+    ok(strs(e.pids) && strs(e.in) && strs(e.out) && (e.open === undefined || (Array.isArray(e.open) && e.open.every(k => OPEN.includes(k)))));
+    if (e.type === 'shot') ok(num(e.x) && num(e.y) && (e.pts === 2 || e.pts === 3) && KINDS.includes(e.kind));
+  }
+  if (!PERIODS.includes(g.period)) g.period = 'Q1';
+  if (g.started !== undefined && (typeof g.started !== 'string' || isNaN(Date.parse(g.started)))) delete g.started;
+  g.seq = Math.max(Number.isInteger(g.seq) ? g.seq : 1, ...g.events.map(/** @param {GameEvent} e */ e => e.id + 1));
+  return g;
+}
+
+/** Ottelu tiedostoksi (koko tapahtumalista, joten tiedostosta saa takaisin saman ottelun). @param {Game} g */
+export const gameFile = g => JSON.stringify({ format: FILE_FORMAT, v: VERSION, game: g });
+
+/** Tiedoston luku; virheen viesti on koodi: 'size', 'format', 'newer' tai 'invalid'. @param {string} text @returns {Game} */
+export function readGameFile(text) {
+  if (text.length > LIMITS.bytes) throw new Error('size');
+  let d;
+  try { d = JSON.parse(text); } catch { throw new Error('format'); }
+  if (!d || d.format !== FILE_FORMAT) throw new Error('format');
+  if (!(d.v <= VERSION)) throw new Error('newer');
+  return checkGame(d.game);
+}
+
 /** Täydennettävät: tapahtumat, joista puuttuu tietoa, vanhin ensin. @param {Game} g @returns {GameEvent[]} */
 export const queue = g => g.events.filter(e => e.open?.length);
 
