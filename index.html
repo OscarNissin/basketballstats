@@ -452,7 +452,7 @@ function courtSVG(shots, id, faint, extra = ''){
       <path d="M570 1400A180 180 0 0 1 930 1400"/>
       <rect x="3" y="3" width="1494" height="1394"/>
     </g>
-    <g style="pointer-events:none;opacity:${faint ? .85 : 1}">${shots.map(s => mark(s)).join('')}</g>${extra}
+    <g style="pointer-events:none;opacity:${faint ? .85 : 1}">${shots.map(s => mark(s, s.x, Math.min(s.y, 1370))).join('')}</g>${extra}
   </svg>`;
 }
 const HALF_LINES = `<rect class="c-paint" x="505" y="0" width="490" height="580"/>
@@ -466,9 +466,16 @@ const HALF_LINES = `<rect class="c-paint" x="505" y="0" width="490" height="580"
 const FL = 2300, MID = FL / 2;
 function homeLeftIn(period){ const second = !['Q1','Q2'].includes(period); return (S.homeLeft !== false) !== second; }
 function leftTeam(period){ return homeLeftIn(period) ? 'home' : 'away'; }
+// Heiton syvyys (y) mitataan joukkueen hyökkäyskorin päätyrajasta; yli 1400 = oma puolisko (takakenttä, oikea pituus 2800).
+// Lyhennetyllä kentällä kumpikin puolisko piirretään mittakaavassa päätyrajastaan; keskialueen heitot keskiviivan viereen.
 function toFull(e){
-  const left = leftTeam(e.period) === e.team, d = Math.min(e.y, MID - 30);
-  return left ? {x: d, y: 1500 - e.x} : {x: FL - d, y: e.x};
+  const left = leftTeam(e.period) === e.team;
+  const a = e.y <= 1400 ? Math.min(e.y, MID - 30) : FL - Math.min(2800 - e.y, MID - 30);
+  return left ? {x: a, y: 1500 - e.x} : {x: FL - a, y: e.x};
+}
+function fromFull(xf, yf, team){
+  const left = leftTeam(S.period) === team, a = left ? xf : FL - xf;
+  return {x: Math.round(left ? 1500 - yf : yf), y: Math.round(a <= MID ? a : 2800 - (FL - a))};
 }
 function fullCourtSVG(shots, extra = ''){
   const lt = leftTeam(S.period), rt = other(lt);
@@ -490,9 +497,9 @@ function fullTap(svg, ev){
   const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
   const p = pt.matrixTransform(svg.getScreenCTM().inverse());
   const xf = Math.max(0, Math.min(FL, p.x)), yf = Math.max(0, Math.min(1500, p.y));
-  const left = xf < MID;
-  const h = left ? {x: 1500 - yf, y: xf} : {x: yf, y: FL - xf};
-  courtTap(Math.round(h.x), Math.round(h.y), left ? leftTeam(S.period) : other(leftTeam(S.period)));
+  const side = xf < MID ? leftTeam(S.period) : other(leftTeam(S.period));
+  if (F && F.edit && F.ev.type === 'shot') { moveShot(fromFull(xf, yf, F.ev.team)); return; }
+  startShot(fromFull(xf, yf, side), side, {xf, yf});
 }
 function courtPoint(svg, ev){
   const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
@@ -523,16 +530,21 @@ function ask(o){ F = Object.assign({teams:['home','away'], skip:T.cancel}, o); r
 function focusIn(q){ const b = document.querySelector(q); if (b) b.focus({preventScroll:true}); }
 function openItem(e, k){ e.open = [...(e.open || []), k]; save(); }
 
-function startShot(x, y, teamHint){
-  const pre = sel && sel.pid && (!teamHint || sel.team === teamHint) ? sel : null;
-  F = {q:'shot', x, y, pts: isThree(x, y) ? 3 : 2, kind: Math.hypot(x - 750, y - 157.5) < 140 ? 'layup' : 'jump', fb:false,
-       teams: teamHint ? [teamHint] : ['home','away'], team: pre ? pre.team : null, pid: pre ? pre.pid : null, res: null};
-  sel = null; renderAll(); focusIn('.ask [data-act="res"]');
+// Koko kentällä napautettu puolisko antaa oletusjoukkueen (side), mutta molemmat ovat valittavissa: toisen joukkueen heittäjä
+// tarkoittaa heittoa omalta puoliskolta, jolloin paikka lasketaan sen joukkueen koriin (full = napautuskohta).
+function startShot(pos, side, full){
+  const pre = sel && sel.pid ? sel : null;
+  F = {q:'shot', x:pos.x, y:pos.y, pts: isThree(pos.x, pos.y) ? 3 : 2, kind: Math.hypot(pos.x - 750, pos.y - 157.5) < 140 ? 'layup' : 'jump', fb:false,
+       teams:['home','away'], side, full, team:null, pid:null, res:null};
+  sel = null;
+  if (pre) setShooter(pre.team, pre.pid);
+  renderAll(); focusIn('.ask [data-act="res"]');
 }
-function courtTap(x, y, teamHint){
-  if (F && F.edit && F.ev.type === 'shot') { Object.assign(F.ev, {x, y, pts: isThree(x, y) ? 3 : 2}); save(); renderAll(); }
-  else startShot(x, y, teamHint);
+function setShooter(t, pid){
+  if (F.full && t !== (F.team || F.side)) { Object.assign(F, fromFull(F.full.xf, F.full.yf, t)); F.pts = isThree(F.x, F.y) ? 3 : 2; }
+  F.team = t; F.pid = pid; F.deferred = !pid;   // Joukkue = heittäjä täydennetään myöhemmin
 }
+function moveShot(pos){ Object.assign(F.ev, pos, {pts: isThree(pos.x, pos.y) ? 3 : 2}); save(); renderAll(); }
 /* Muokkaus samassa paneelissa: pelaaja vaihdetaan listasta, heiton paikka kentältä; muutokset tallentuvat heti. */
 function startEdit(id){
   const e = S.events.find(x => x.id === id); if (!e) return;
@@ -566,7 +578,7 @@ function answer(t, pid){
   if (F.edit) return editPlayer(t, pid);
   if (F.sub) { if (pid) subToggle(pid); return; }
   if (F.q === 'shot') {
-    F.team = t; F.pid = pid; F.deferred = !pid;   // Joukkue = heittäjä täydennetään myöhemmin
+    setShooter(t, pid);
     if (F.res) commitShot(); else { renderAll(); focusIn('.ask [data-act="res"]'); }
     return;
   }
@@ -574,7 +586,7 @@ function answer(t, pid){
 }
 function skip(){ const f = F; F = null; if (f && f.onSkip) f.onSkip(); else renderAll(); }
 function later(){
-  if (F.q === 'shot') { F.team = F.team || F.teams[0]; F.pid = null; commitShot(); return; }
+  if (F.q === 'shot') { F.team = F.team || F.side; F.pid = null; commitShot(); return; }
   const f = F; F = null; f.later(); if (!F) renderAll();
 }
 
@@ -684,7 +696,7 @@ function askPanel(){
       return `<section class="ask" aria-labelledby="ask-h">
         <div class="askhead"><h2 id="ask-h">${T.whoShot}</h2><button class="btn sm" data-act="skip">${T.cancel}</button></div>${opts}
         <div class="bigrow3"><button class="big ${r[2]} on" data-act="unres" aria-label="${T.changeRes}: ${r[1]}">${r[1]}<small>${T.changeRes}</small></button>
-          <button class="big later" data-act="later" ${F.team || F.teams.length === 1 ? '' : `disabled title="${T.laterNeedsTeam}"`}>${T.later}</button><span></span></div></section>`;
+          <button class="big later" data-act="later" ${F.team || F.side ? '' : `disabled title="${T.laterNeedsTeam}"`}>${T.later}</button><span></span></div></section>`;
     }
     return `<section class="ask" aria-labelledby="ask-h">
       <div class="askhead"><h2 id="ask-h">${F.pid ? esc(pname(F.team, F.pid)) : T.shotQ}</h2><button class="btn sm" data-act="skip">${T.cancel}</button></div>${opts}
@@ -705,8 +717,7 @@ function panelTop(){ return !F ? actsPanel() : F.edit ? editPanel() : F.sub ? su
 function tapRing(){
   const e = F && (F.q === 'shot' ? F : F.ev && F.ev.type === 'shot' ? F.ev : null);
   if (!e) return '';
-  const team = F.q === 'shot' ? F.teams[0] : e.team;
-  const p = FULL_MQ.matches ? toFull({team, period:S.period, x:e.x, y:e.y}) : e;
+  const p = F.q === 'shot' ? (F.full ? {x:F.full.xf, y:F.full.yf} : e) : FULL_MQ.matches ? toFull({team:e.team, period:S.period, x:e.x, y:e.y}) : e;
   return `<circle class="tapring" cx="${p.x}" cy="${p.y}" r="70"/>`;
 }
 
@@ -810,7 +821,7 @@ function renderGame(){
       ${panelTop()}
       <div class="rosters">${rosterCol('home', st, now)}${rosterCol('away', st, now)}</div>
     </div>${recentCard(5)}</div>`;
-  $('#mainCourt').addEventListener('click', ev => { const p = courtPoint(ev.currentTarget, ev); courtTap(p.x, p.y); });
+  $('#mainCourt').addEventListener('click', ev => { const p = courtPoint(ev.currentTarget, ev); if (F && F.edit && F.ev.type === 'shot') moveShot(p); else startShot(p, null, null); });
   bindKind();
 }
 function bindKind(){ const k = $('#kind'); if (k) k.onchange = e => { F.kind = e.target.value; }; }
