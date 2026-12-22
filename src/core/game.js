@@ -110,6 +110,17 @@ export function advanced(g) {
 }
 
 /** Joukkuevirheet jaksossa: vain pelaajille kirjatut virheet. @param {Game} g @param {Team} t @param {string} period */
+/** Hyökkäyslevypallo, jos joukkueen oma heitto tai vapaaheitto meni viimeksi ohi; muuten puolustuslevypallo.
+ * @param {Game} g @param {Team} team */
+export function rebOff(g, team) {
+  for (let i = g.events.length - 1; i >= 0; i--) {
+    const e = g.events[i];
+    if ((e.type === 'shot' || e.type === 'ft') && !e.made) return e.team === team;
+    if (e.type === 'shot' || e.type === 'ft' || e.type === 'reb') return false;
+  }
+  return false;
+}
+
 export const teamFouls = (g, t, period) => g.events.filter(e => e.type === 'foul' && e.team === t && e.pid && e.period === period).length;
 
 /** Prosentti kokonaislukuna, ilman yrityksiä '–'. @param {number} m @param {number} a */
