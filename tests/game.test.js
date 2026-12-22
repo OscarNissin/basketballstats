@@ -1,7 +1,7 @@
 // Laskennan testit (node --test). Vain synteettistä dataa.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other, queue, lineups, plusMinus, rebOff, insertChild, resolve, setResult } from '../src/core/game.js';
+import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other, queue, lineups, plusMinus, rebOff, insertChild, resolve, setResult, insertBefore } from '../src/core/game.js';
 
 /** Ottelu, jossa tapahtumat annetaan ilman id:tä ja jaksoa (oletus Q1). */
 function game(events, period = 'Q1') {
@@ -190,4 +190,14 @@ test('setResult: tuloksen korjaus poistaa sopimattomat liitokset ja aukot', () =
   assert.equal(setResult(g2, 1, false).length, 1);
   assert.equal(stats(g2).home.h2.ast, 0);
   assert.throws(() => setResult(g2, 99, true));
+});
+
+test('insertBefore: unohtunut vaihto ennen tilastoa, jolloin +/- ja vaihtoon tulot lasketaan oikein', () => {
+  const g = game([{ type: 'lineup', team: 'home', pid: null, pids: ['h1'] }, shot('home', 'h2', 2, true)]);
+  const sub = insertBefore(g, 2, { type: 'sub', team: 'home', pid: null, in: ['h2'], out: ['h1'] });
+  assert.deepEqual(g.events.map(e => e.type), ['lineup', 'sub', 'shot']);
+  assert.equal(sub.period, 'Q1');
+  assert.deepEqual(plusMinus(g), { 'home:h2': 2 });
+  assert.deepEqual(lineups(g).entries, { 'home:h1': 1, 'home:h2': 1 });
+  assert.throws(() => insertBefore(g, 99, { type: 'sub', team: 'home', pid: null }));
 });

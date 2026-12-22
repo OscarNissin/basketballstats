@@ -121,9 +121,14 @@ main#view{max-width:1400px;margin:auto;padding:12px}
 .badge{font-size:12px;font-weight:700;color:var(--warn);background:var(--warn-bg);padding:3px 8px;border-radius:999px;flex:none}
 .openw{color:var(--warn);font-size:13px}
 .pl:disabled{opacity:.35;cursor:default}
+.pl.oc{box-shadow:inset 5px 0 0 var(--home)} .pl.away.oc{box-shadow:inset 5px 0 0 var(--away)}
+.pl.subout{border-style:dashed;border-color:var(--ink)} .pl.subout .nm{text-decoration:line-through}
+.tnrow{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.tnrow .tname{margin:0;min-width:0}
+.tnrow .btn{flex:none}
 .tapring{fill:none;stroke:var(--sel);stroke-width:16;pointer-events:none}
 .act:active,.pl:active:not(:disabled),.big:active{transform:translateY(1px)}
-.rosters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.rosters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}
 .tname{margin:0 0 6px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:21px;font-weight:700;padding-left:8px;border-left:5px solid;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tname.home{border-color:var(--home)} .tname.away{border-color:var(--away)}
 .pl{display:grid;grid-template-columns:2.2em minmax(0,1fr);column-gap:6px;width:100%;text-align:left;padding:7px 8px;margin-bottom:5px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
@@ -225,7 +230,7 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate, rebOff, queue, insertChild, resolve, setResult } from './src/core/game.js';
+import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate, rebOff, queue, insertChild, resolve, setResult, lineups, plusMinus, insertBefore } from './src/core/game.js';
 const KEY = 'bbstats-v1', LANGKEY = 'bbstats-lang';
 const ACTS = ['reb','stl','foul','ast'];
 
@@ -239,6 +244,9 @@ const L = {
     actSub: {reb:'HL / PL päätellään', stl:'riistäjä → menettäjä', foul:'→ kehen tehtiin', ast:'myös heiton jälkeen'}, ftGroup:'Vapaaheitto',
     shotQ:'Heitto: tulos ja heittäjä', blocked:'Torjuttu', blockQ:'Kuka torjui?', kindLabel:'Heittotapa', stlQ:'Riisto: kuka?', onlyTov:'Pelkkä menetys', tovQ:'Kuka menetti pallon?',
     pickHint:'Valitse pelaaja listasta.', pickHintTeam:'Valitse pelaaja tai Joukkue.',
+    starters:'Aloittajat', subBtn:'⇄ Vaihto', subTitle:'Vaihto', confirm:'Vahvista', startersHint:'Valitse kentälle aloittavat pelaajat listasta.', subHint:'Valitse ulos lähtevät (kentällä) ja sisään tulevat (penkiltä).',
+    benchQ: n => `${n} ei ole kentällä: vaihdettiinko sisään?`, benchHint:'Valitse, kuka vaihdettiin ulos. Vaihto kirjataan ennen tilastoa.', noSub:'Ei vaihtoa', onlyIn:'Vain sisään', onCourt:'kentällä',
+    subCols:[['VT','Vaihtoon tulot'],['+/-','Plus-miinus: pisteero pelaajan ollessa kentällä']], csvSub:['Vaihtoon tulot','+/-'],
     edit:'Muokkaa', done:'Valmis', editHint:'Vaihda pelaaja valitsemalla toinen listasta.', editHintShot:'Vaihda heittäjä listasta tai napauta kenttää siirtääksesi heiton paikkaa.',
     removedLinks: l => 'Poistettu tulokseen sopimaton: ' + l,
     later:'Myöhemmin', laterNeedsTeam:'Valitse joukkueen Joukkue-nappi: heittäjä täydennetään myöhemmin.', changeRes:'vaihda', back:'Takaisin kirjaukseen', skipNow:'Ohita nyt', none:'Ei',
@@ -271,7 +279,9 @@ const L = {
       shot: (w,e) => `${w}: ${e.pts}p ${L.fi.kinds[e.kind].toLowerCase()} ${e.made ? 'sisään' : 'ohi'}${e.fb ? ' (nopea hyökkäys)' : ''}`,
       ft: (w,e) => `${w}: vapaaheitto ${e.made ? 'sisään' : 'ohi'}`,
       reb: (w,e) => `${w}: ${e.off ? 'hyökkäyslevypallo' : 'puolustuslevypallo'}`,
-      fd: w => `${w}: virhe saatu`, ast: w => `${w}: syöttö`, stl: w => `${w}: riisto`, blk: w => `${w}: torjunta`, tov: w => `${w}: menetys`, foul: w => `${w}: virhe`
+      fd: w => `${w}: virhe saatu`, ast: w => `${w}: syöttö`, stl: w => `${w}: riisto`, blk: w => `${w}: torjunta`, tov: w => `${w}: menetys`, foul: w => `${w}: virhe`,
+      lineup: (w, e) => `${S[e.team].name}: aloittajat ${nums(e.team, e.pids)}`,
+      sub: (w, e) => `${S[e.team].name}: vaihto${e.in?.length ? ' sisään ' + nums(e.team, e.in) : ''}${e.out?.length ? ', ulos ' + nums(e.team, e.out) : ''}`
     }
   },
   en: {
@@ -283,6 +293,9 @@ const L = {
     actSub: {reb:'off./def. inferred', stl:'stealer → loser', foul:'→ who was fouled', ast:'also after a shot'}, ftGroup:'Free throw',
     shotQ:'Shot: result and shooter', blocked:'Blocked', blockQ:'Who blocked it?', kindLabel:'Shot type', stlQ:'Steal: who?', onlyTov:'Turnover only', tovQ:'Who lost the ball?',
     pickHint:'Pick a player from the list.', pickHintTeam:'Pick a player or Team.',
+    starters:'Starters', subBtn:'⇄ Sub', subTitle:'Substitution', confirm:'Confirm', startersHint:'Pick the starting players from the list.', subHint:'Pick the players going out (on court) and coming in (bench).',
+    benchQ: n => `${n} is not on court: did they sub in?`, benchHint:'Pick who went out. The substitution is recorded before the stat.', noSub:'No sub', onlyIn:'In only', onCourt:'on court',
+    subCols:[['IN','Times subbed in'],['+/-','Plus-minus: point difference while on court']], csvSub:['Times in','+/-'],
     edit:'Edit', done:'Done', editHint:'Pick another player from the list to change it.', editHintShot:'Pick another shooter from the list, or tap the court to move the shot.',
     removedLinks: l => 'Removed, no longer fits the result: ' + l,
     later:'Later', laterNeedsTeam:'Pick the Team button of the shooting team: the shooter is filled in later.', changeRes:'change', back:'Back to recording', skipNow:'Skip for now', none:'None',
@@ -315,7 +328,9 @@ const L = {
       shot: (w,e) => `${w} ${e.made ? 'made' : 'missed'} ${e.pts}-pt ${L.en.kinds[e.kind].toLowerCase()}${e.fb ? ' on a fast break' : ''}`,
       ft: (w,e) => `${w} ${e.made ? 'made' : 'missed'} free throw`,
       reb: (w,e) => `${w} ${e.off ? 'offensive' : 'defensive'} rebound`,
-      fd: w => `${w} was fouled`, ast: w => `${w} assist`, stl: w => `${w} steal`, blk: w => `${w} block`, tov: w => `${w} turnover`, foul: w => `${w} foul`
+      fd: w => `${w} was fouled`, ast: w => `${w} assist`, stl: w => `${w} steal`, blk: w => `${w} block`, tov: w => `${w} turnover`, foul: w => `${w} foul`,
+      lineup: (w, e) => `${S[e.team].name}: starters ${nums(e.team, e.pids)}`,
+      sub: (w, e) => `${S[e.team].name}: substitution${e.in?.length ? ' in ' + nums(e.team, e.in) : ''}${e.out?.length ? ', out ' + nums(e.team, e.out) : ''}`
     }
   }
 };
@@ -355,6 +370,7 @@ function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){
 
 const $ = s => document.querySelector(s);
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function nums(t, pids){ return (pids || []).map(pid => { const p = player(t, pid); return p && p.num ? '#' + p.num : (p ? p.name : '?'); }).join(' '); }
 function player(t, pid){ return S[t].players.find(p => p.id === pid); }
 function pname(t, pid){
   if (!pid) return S[t].name + T.teamSuffix;
@@ -452,7 +468,12 @@ function closeSheet(){ $('#overlay').hidden = true; $('#sheet').innerHTML = ''; 
    Myöhemmin jättää tapahtumaan aukon (open), joka täydennetään Täydennettävät-napista. */
 let F = null, fillSkip = null;
 
-function rec(ev){ const e = add(ev); toast(describe(e)); return e; }
+function rec(ev){
+  const e = add(ev); toast(describe(e));
+  if (e.pid && hasLineup(e.team) && !lineups(S).now[e.team].includes(e.pid) && !benchQ.some(b => b.team === e.team && b.pid === e.pid))
+    benchQ.push({team:e.team, pid:e.pid, id:e.id});
+  return e;
+}
 function ask(o){ F = Object.assign({teams:['home','away'], skip:T.cancel}, o); renderAll(); focusIn('.ask [data-act]'); }
 function focusIn(q){ const b = document.querySelector(q); if (b) b.focus({preventScroll:true}); }
 function openItem(e, k){ e.open = [...(e.open || []), k]; save(); }
@@ -498,6 +519,7 @@ function editPanel(){
 }
 function answer(t, pid){
   if (F.edit) return editPlayer(t, pid);
+  if (F.sub) { if (pid) subToggle(pid); return; }
   if (F.q === 'shot') {
     F.team = t; F.pid = pid; F.deferred = !pid;   // Joukkue = heittäjä täydennetään myöhemmin
     if (F.res) commitShot(); else { renderAll(); focusIn('.ask [data-act="res"]'); }
@@ -569,6 +591,43 @@ function fillAnswer(e, k, t, pid){
   resolve(S, e.id, k); save();
 }
 
+/* ---------- Vaihdot ----------
+   Aloittajat ja vaihdot valitaan listasta samassa paneelissa (kentällä olevat merkitty, järjestys ei muutu).
+   Penkillä olevalle kirjattu tilasto jää jonoon (benchQ); kysymys näytetään, kun kirjausketju on päättynyt. */
+let benchQ = [];
+const hasLineup = t => S.events.some(e => e.type === 'lineup' && e.team === t);
+function startSub(t){ sel = null; F = {sub:true, team:t, teams:[t], in:[], out:[], first:!hasLineup(t)}; renderAll(); focusIn('.ask [data-act]'); }
+function subToggle(pid){
+  const list = F.first || !lineups(S).now[F.team].includes(pid) ? F.in : F.out, i = list.indexOf(pid);
+  if (i >= 0) list.splice(i, 1); else list.push(pid);
+  renderAll();
+}
+function subCommit(){
+  const f = F; F = null;
+  rec(f.first ? {type:'lineup', team:f.team, pid:null, pids:f.in} : {type:'sub', team:f.team, pid:null, in:f.in, out:f.out});
+}
+function subPanel(){
+  const ok = F.first ? F.in.length : F.in.length || F.out.length;
+  return `<section class="ask subp" aria-labelledby="ask-h">
+    <div class="askhead"><div><p class="ctx">${esc(S[F.team].name)}</p><h2 id="ask-h">${F.first ? T.starters : T.subTitle}</h2></div></div>
+    <p class="askhint">${F.first ? T.startersHint : T.subHint}</p>
+    <div class="bigrow3"><button class="big skip" data-act="back">${T.cancel}</button><span></span>
+      <button class="big made" data-act="subok" ${ok ? '' : 'disabled'}>${T.confirm}<small>${F.first ? F.in.length + ' / 5' : F.out.length + ' ↔ ' + F.in.length}</small></button></div></section>`;
+}
+function benchNext(){
+  while (benchQ.length) {
+    const b = benchQ[0], ev = S.events.find(e => e.id === b.id), now = lineups(S).now[b.team];
+    if (ev && ev.pid === b.pid && !now.includes(b.pid)) {
+      const sub = out => { benchQ.shift(); insertBefore(S, b.id, {type:'sub', team:b.team, pid:null, in:[b.pid], out}); save(); };
+      return {bench:true, title:T.benchQ(pname(b.team, b.pid)), ctx:describe(ev), teams:[b.team], onlyCourt:now, skip:T.noSub,
+        on:(t, pid) => { sub([pid]); toast(describe(S.events.find(e => e.type === 'sub' && e.in?.[0] === b.pid && e.out?.[0] === pid))); },
+        onSkip:() => benchQ.shift(), later: now.length < 5 ? () => sub([]) : undefined, laterLabel:T.onlyIn, hint:T.benchHint};
+    }
+    benchQ.shift();
+  }
+  return null;
+}
+
 function askPanel(){
   if (F.q === 'shot') {
     const res = [['made', T.made, 'made'], ['miss', T.missed, 'miss'], ['blk', T.blocked, 'blkd']];
@@ -588,16 +647,16 @@ function askPanel(){
   }
   return `<section class="ask ${F.fill ? 'fill' : ''}" aria-labelledby="ask-h">
     <div class="askhead"><div>${F.ctx ? `<p class="ctx">${esc(F.ctx)}</p>` : ''}<h2 id="ask-h">${esc(F.title)}</h2></div></div>
-    <p class="askhint">${F.allowTeam ? T.pickHintTeam : T.pickHint}</p>
+    <p class="askhint">${F.hint || (F.allowTeam ? T.pickHintTeam : T.pickHint)}</p>
     <div class="bigrow3">${F.fill ? `<button class="big skip" data-act="back">${T.back}</button>` : '<span></span>'}
-      ${F.later ? `<button class="big later" data-act="later">${F.fill ? T.skipNow : T.later}</button>` : '<span></span>'}
+      ${F.later ? `<button class="big later" data-act="later">${F.laterLabel || (F.fill ? T.skipNow : T.later)}</button>` : '<span></span>'}
       <button class="big skip" data-act="skip">${esc(F.skip)}</button></div></section>`;
 }
 function actsPanel(){
   return `<div class="acts"><div class="ftpair" role="group" aria-label="${T.ftGroup}">${['ftm','ftx'].map(v => `<button class="act ${v}" data-act="stat" data-v="${v}">${T.acts[v]}</button>`).join('')}</div>
     ${ACTS.map(v => `<button class="act" data-act="stat" data-v="${v}"><span>${T.acts[v]}</span><small>${T.actSub[v]}</small></button>`).join('')}</div>`;
 }
-function panelTop(){ return !F ? actsPanel() : F.edit ? editPanel() : askPanel(); }
+function panelTop(){ return !F ? actsPanel() : F.edit ? editPanel() : F.sub ? subPanel() : askPanel(); }
 function tapRing(){
   const e = F && (F.q === 'shot' ? F : F.ev && F.ev.type === 'shot' ? F.ev : null);
   if (!e) return '';
@@ -626,10 +685,11 @@ function setupSave(){
 }
 
 function csvText(){
-  const st = stats(S);
-  const row = (t, num, name, s) => [S[t].name, num, name, s.pts, s.fgm, s.fga, s.tpm, s.tpa, s.ftm, s.fta, s.oreb, s.dreb, s.oreb + s.dreb, s.ast, s.stl, s.blk, s.tov, s.pf, s.fd];
-  const lines = [T.csvH];
-  for (const t of ['home','away']) { for (const p of S[t].players) lines.push(row(t, p.num, p.name, st[t][p.id])); lines.push(row(t, '', T.total, st.tot[t])); }
+  const st = stats(S), ent = lineups(S).entries, pm = plusMinus(S);
+  const row = (t, num, name, s, k) => [S[t].name, num, name, s.pts, s.fgm, s.fga, s.tpm, s.tpa, s.ftm, s.fta, s.oreb, s.dreb, s.oreb + s.dreb, s.ast, s.stl, s.blk, s.tov, s.pf, s.fd,
+    k && hasLineup(t) ? ent[k] ?? 0 : '', k && hasLineup(t) ? pm[k] ?? 0 : ''];
+  const lines = [[...T.csvH, ...T.csvSub]];
+  for (const t of ['home','away']) { for (const p of S[t].players) lines.push(row(t, p.num, p.name, st[t][p.id], t + ':' + p.id)); lines.push(row(t, '', T.total, st.tot[t])); }
   return lines.map(r => r.map(v => { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\n');
 }
 function copyCsv(){
@@ -650,28 +710,28 @@ function renderHeader(){
   $('#period').onchange = e => { S.period = e.target.value; save(); renderAll(); };
 }
 
-function rosterCol(t, st){
-  const live = F && F.teams.includes(t);
-  const isOn = pid => F ? (F.edit ? F.ev.team === t && F.ev.pid === pid : F.q === 'shot' && F.team === t && F.pid === pid) : !!(sel && sel.team === t && sel.pid === pid);
-  const dis = pid => F ? (!live || (pid ? pid === F.exclude : !(F.q === 'shot' || F.allowTeam))) : false;
-  return `<div><h3 class="tname ${t}">${esc(S[t].name)}</h3><div class="plist">
-    ${S[t].players.map(p => { const s = st[t][p.id]; const on = isOn(p.id);
-      return `<button class="pl ${t} ${on ? 'on' : ''} ${s.pf >= 5 ? 'out' : ''}" data-act="sel" data-team="${t}" data-pid="${p.id}" aria-pressed="${on}" ${dis(p.id) ? 'disabled' : ''}>
-        <b>${esc(p.num)}</b><span class="nm">${esc(p.name)}</span><span class="ln"><span aria-hidden="true">${T.pline(s.pts, s.pf)}</span><span class="vh">${T.plineLong(s.pts, s.pf)}</span></span></button>`; }).join('')}
+function rosterCol(t, st, now){
+  const live = F && F.teams.includes(t), court = hasLineup(t) ? now[t] : [];
+  const isOn = pid => F ? (F.sub ? F.in.includes(pid) : F.edit ? F.ev.team === t && F.ev.pid === pid : F.q === 'shot' && F.team === t && F.pid === pid) : !!(sel && sel.team === t && sel.pid === pid);
+  const dis = pid => F ? (!live || (pid ? pid === F.exclude || (F.onlyCourt && !F.onlyCourt.includes(pid)) : (F.sub || F.bench || !(F.q === 'shot' || F.allowTeam)))) : false;
+  return `<div><div class="tnrow"><h3 class="tname ${t}">${esc(S[t].name)}</h3><button class="btn sm" data-act="sub" data-team="${t}" ${F ? 'disabled' : ''}>${hasLineup(t) ? T.subBtn : T.starters}</button></div><div class="plist">
+    ${S[t].players.map(p => { const s = st[t][p.id]; const on = isOn(p.id), oc = court.includes(p.id), so = F && F.sub && F.out.includes(p.id);
+      return `<button class="pl ${t} ${on ? 'on' : ''} ${oc ? 'oc' : ''} ${so ? 'subout' : ''} ${s.pf >= 5 ? 'out' : ''}" data-act="sel" data-team="${t}" data-pid="${p.id}" aria-pressed="${on || so}" ${dis(p.id) ? 'disabled' : ''}>
+        <b>${esc(p.num)}</b><span class="nm">${esc(p.name)}${oc ? `<span class="vh"> (${T.onCourt})</span>` : ''}</span><span class="ln"><span aria-hidden="true">${T.pline(s.pts, s.pf)}</span><span class="vh">${T.plineLong(s.pts, s.pf)}</span></span></button>`; }).join('')}
     <button class="pl ${t} teamb ${isOn(null) ? 'on' : ''}" data-act="sel" data-team="${t}" data-pid="" ${dis(null) ? 'disabled' : ''}><b>${T.team}</b><span class="ln">${T.teamHelp}</span></button>
   </div></div>`;
 }
 
 const FULL_MQ = window.matchMedia('(min-width: 900px)');
 function renderGame(){
-  const st = stats(S);
+  const st = stats(S), now = lineups(S).now;
   if (FULL_MQ.matches) {
     const lt = leftTeam(S.period);
     $('#view').innerHTML = `<div class="game full">
       <div class="courtcol"><div class="courthead"><p class="hint">${sel ? T.hintSel(esc(pname(sel.team, sel.pid))) : T.hintFull}</p><button class="btn sm" data-act="swap">${T.swap}</button></div>
       ${fullCourtSVG(S.events.filter(e => e.type === 'shot' && e.period === S.period), tapRing())}${recentCard(3)}</div>
       <div class="side-panel">${panelTop()}
-        <div class="rosters">${rosterCol(lt, st)}${rosterCol(other(lt), st)}</div></div></div>`;
+        <div class="rosters">${rosterCol(lt, st, now)}${rosterCol(other(lt), st, now)}</div></div></div>`;
     $('#mainCourt').addEventListener('click', ev => fullTap(ev.currentTarget, ev));
     bindKind();
     return;
@@ -681,22 +741,23 @@ function renderGame(){
     <div class="courtcol"><p class="hint">${hint}</p>${courtSVG(S.events.filter(e => e.type === 'shot' && e.period === S.period), 'mainCourt', true, tapRing())}</div>
     <div class="side-panel">
       ${panelTop()}
-      <div class="rosters">${rosterCol('home', st)}${rosterCol('away', st)}</div>
+      <div class="rosters">${rosterCol('home', st, now)}${rosterCol('away', st, now)}</div>
     </div>${recentCard(5)}</div>`;
   $('#mainCourt').addEventListener('click', ev => { const p = courtPoint(ev.currentTarget, ev); courtTap(p.x, p.y); });
   bindKind();
 }
 function bindKind(){ const k = $('#kind'); if (k) k.onchange = e => { F.kind = e.target.value; }; }
 
+const pmFmt = n => n > 0 ? '+' + n : String(n);
 function renderBox(){
-  const st = stats(S), adv = advanced(S);
+  const st = stats(S), adv = advanced(S), ent = lineups(S).entries, pm = plusMinus(S), lu = hasLineup;
   const cells = s => `<td>${s.pts}</td><td>${s.fgm}/${s.fga}</td><td>${s.tpm}/${s.tpa}</td><td>${s.ftm}/${s.fta}</td><td>${s.oreb}</td><td>${s.dreb}</td><td>${s.oreb + s.dreb}</td><td>${s.ast}</td><td>${s.stl}</td><td>${s.blk}</td><td>${s.tov}</td>`;
   const table = t => { const tot = st.tot[t];
     return `<h2 class="sec ${t}">${esc(S[t].name)}</h2><div class="tablewrap"><table>
-      <thead><tr>${T.cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
-      <tbody>${S[t].players.map(p => { const s = st[t][p.id]; return `<tr><td>${esc(p.num)}</td><td>${esc(p.name)}</td>${cells(s)}<td class="${s.pf >= 5 ? 'dq' : ''}">${s.pf}</td><td>${s.fd}</td></tr>`; }).join('')}</tbody>
-      <tfoot><tr><td></td><td>${T.total}</td>${cells(tot)}<td>${tot.pf}</td><td>${tot.fd}</td></tr>
-      <tr class="pct"><td></td><td>${T.pctRow}</td><td></td><td>${pct(tot.fgm, tot.fga)}</td><td>${pct(tot.tpm, tot.tpa)}</td><td>${pct(tot.ftm, tot.fta)}</td><td colspan="9"></td></tr></tfoot>
+      <thead><tr>${T.cols.map(c => `<th>${c}</th>`).join('')}${lu(t) ? T.subCols.map(([a, l]) => `<th><abbr title="${l}">${a}</abbr></th>`).join('') : ''}</tr></thead>
+      <tbody>${S[t].players.map(p => { const s = st[t][p.id], k = t + ':' + p.id; return `<tr><td>${esc(p.num)}</td><td>${esc(p.name)}</td>${cells(s)}<td class="${s.pf >= 5 ? 'dq' : ''}">${s.pf}</td><td>${s.fd}</td>${lu(t) ? `<td>${ent[k] ?? 0}</td><td>${pmFmt(pm[k] ?? 0)}</td>` : ''}</tr>`; }).join('')}</tbody>
+      <tfoot><tr><td></td><td>${T.total}</td>${cells(tot)}<td>${tot.pf}</td><td>${tot.fd}</td>${lu(t) ? '<td></td><td></td>' : ''}</tr>
+      <tr class="pct"><td></td><td>${T.pctRow}</td><td></td><td>${pct(tot.fgm, tot.fga)}</td><td>${pct(tot.tpm, tot.tpa)}</td><td>${pct(tot.ftm, tot.fta)}</td><td colspan="${lu(t) ? 11 : 9}"></td></tr></tfoot>
     </table></div>`; };
   const cmp = `<h2 class="sec">${T.cmpTitle}</h2><div class="tablewrap cmp"><table>
       <thead><tr><th></th><th>${esc(S.home.name)}</th><th>${esc(S.away.name)}</th></tr></thead>
@@ -743,6 +804,7 @@ function renderLog(){
 }
 
 function renderAll(){
+  if (!F && tab === 'game') F = benchNext();
   document.documentElement.lang = lang;
   renderHeader();
   ({game: renderGame, box: renderBox, shots: renderShots, log: renderLog})[tab]();
@@ -757,8 +819,10 @@ const H = {
   skip: () => skip(),
   later: () => later(),
   unres: () => { F.res = null; renderAll(); focusIn('.ask [data-act="res"]'); },
-  back: () => { F = null; fillSkip = null; renderAll(); },
+  back: () => { if (F && F.bench) benchQ.shift(); F = null; fillSkip = null; renderAll(); },
   fill: () => startFill(),
+  sub: d => startSub(d.team),
+  subok: () => subCommit(),
   edit: d => startEdit(+d.id),
   emade: d => editResult(d.v === '1'),
   epts: d => { F.ev.pts = +d.v; save(); renderAll(); },
@@ -783,7 +847,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('#overlay').hidden) { if ($('#sheet [data-act="close"]')) closeSheet(); }
-  else if (F) { F = null; renderAll(); }
+  else if (F) { if (F.bench) benchQ.shift(); F = null; renderAll(); }
 });
 
 FULL_MQ.addEventListener('change', () => { if (tab === 'game') renderAll(); });
