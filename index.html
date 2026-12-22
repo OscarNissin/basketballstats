@@ -48,30 +48,39 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--sel);outline-offset:2px}
 
 header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
-#hdr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;max-width:1200px;margin:auto;padding:8px 12px 4px}
-.side{display:flex;flex-direction:column;min-width:0}
-.side.away{align-items:flex-end;text-align:right}
-.tn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.sc{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;font-size:52px;line-height:.95;font-variant-numeric:tabular-nums}
+#hdr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:56px;max-width:1400px;margin:auto;padding:0 14px}
+nav.tabs{display:flex;gap:2px;padding:3px;background:var(--bg);border-radius:11px;justify-self:start;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.tab{background:none;border:0;padding:6px 12px;border-radius:9px;font-weight:600;font-size:15px;color:var(--muted);white-space:nowrap}
+.tab.on{color:var(--ink);background:var(--surface);box-shadow:0 1px 2px rgba(23,32,43,.15)}
+.score{display:flex;align-items:center;justify-content:center;gap:16px;min-width:0}
+.side{display:flex;align-items:baseline;gap:8px;min-width:0}
+.side.home{flex-direction:row-reverse}
+.tn{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:10em}
+.sc{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;font-size:38px;line-height:1;font-variant-numeric:tabular-nums}
 .home .sc{color:var(--home)} .away .sc{color:var(--away)}
-.tf{font-size:13px;color:var(--muted)}
-.tf.bonus{color:var(--ink);font-weight:600}
-.mid{display:flex;flex-direction:column;gap:6px;align-items:center}
-#period{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:24px;font-weight:700;padding:2px 6px;border:2px solid var(--ink);border-radius:6px;background:var(--surface)}
-nav.tabs{display:flex;gap:2px;max-width:1200px;margin:auto;padding:0 8px;overflow-x:auto}
-.tab{background:none;border:0;padding:10px 10px;border-bottom:3px solid transparent;font-weight:600;color:var(--muted);white-space:nowrap}
-.tab.on{color:var(--ink);border-bottom-color:var(--ink)}
-.tab.new{margin-left:auto}
+.tf{font-size:12px;color:var(--muted);white-space:nowrap}
+.tf.bonus{color:var(--ink);font-weight:700}
+#period{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:20px;font-weight:700;min-height:40px;padding:2px 8px;border:2px solid var(--ink);border-radius:9px;background:var(--surface)}
+.tools{justify-self:end;display:flex;gap:8px}
+.tools .btn{min-height:40px;min-width:44px;padding:0 12px}
+@media (max-width:899px){
+  #hdr{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"score tools" "tabs tabs";row-gap:6px;padding:6px 10px}
+  .score{grid-area:score;gap:10px;justify-content:flex-start} .tools{grid-area:tools} nav.tabs{grid-area:tabs}
+  .side{flex-direction:column;align-items:center;gap:0} .side.home{flex-direction:column}
+  .tn{max-width:7.5em;font-size:13px} .sc{font-size:32px}
+}
 
-main#view{max-width:1200px;margin:auto;padding:12px}
+main#view{max-width:1400px;margin:auto;padding:12px}
 .game{display:grid;gap:14px}
-@media (min-width:900px){.game{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}}
+@media (min-width:900px){.game{grid-template-columns:minmax(0,1fr) 452px;align-items:start}}
+.courtcol{display:grid;gap:8px;min-width:0}
+.side-panel{display:grid;gap:14px;min-width:0}
 .court{display:block;width:100%;height:auto;border-radius:10px}
 #mainCourt{cursor:crosshair;touch-action:manipulation}
 .c-floor{fill:var(--maple)}
 .c-paint{fill:var(--paint)}
 .c-lines{fill:none;stroke:var(--maple-line);stroke-width:6}
-.hint{margin:0 0 8px;color:var(--muted);font-size:15px;min-height:2.8em}
+.hint{margin:0;color:var(--muted);font-size:14px}
 .hint b{color:var(--ink)}
 
 .acts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
@@ -149,16 +158,30 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 .log li.child{padding-left:34px;color:var(--muted)}
 .cmp table{max-width:520px}
 .cmp td:nth-child(n+2),.cmp th:nth-child(n+2){text-align:right}
-.game.full{grid-template-columns:1fr}
-.courthead{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
-.fullpanel{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,300px) minmax(0,1fr);gap:12px;align-items:start}
-.fullpanel .plist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:5px}
+.courthead{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.full .rosters{margin-top:0}
+.full .plist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.full .pl{margin-bottom:0;padding:5px 8px}
+.full .pl.teamb{grid-column:1/-1}
+.full .pl.teamb .ln{display:none}
+.recent{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.recent .rh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
+.recent h2{margin:0;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:18px}
+.recent .rh div{display:flex;gap:6px}
+.recent .log{border:0;border-radius:0;max-width:none}
+.recent .log li{padding:5px 0;border-bottom:0;border-top:1px solid var(--line)}
+.recent .log li.child{padding-left:24px}
+.recent .empty{padding:6px 0;font-size:14px}
+.ib{min-width:40px;min-height:36px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.menu{display:grid;gap:8px}
+.menu .btn{min-height:48px;text-align:left}
 .c-label{fill:var(--maple-line);opacity:.55;font:700 80px "Barlow Condensed","Arial Narrow",sans-serif}
 .log .per{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;width:2.6em;flex:none}
 .log .dot{width:10px;height:10px;border-radius:50%;flex:none}
 .log .dot.home{background:var(--home)} .log .dot.away{background:var(--away)}
 .log .tx{flex:1;min-width:0}
 .empty{color:var(--muted);padding:20px 4px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 #toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
@@ -168,7 +191,6 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 <body>
 <header class="top">
   <div id="hdr"></div>
-  <nav class="tabs" id="tabs"></nav>
 </header>
 <main id="view"></main>
 <div id="overlay" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
@@ -182,8 +204,8 @@ const ACTS = ['ftm','ftx','foul','oreb','dreb','ast','stl','blk','tov'];
 const L = {
   fi: {
     tabs: {game:'Ottelu', box:'Tilastot', shots:'Heittokartta', log:'Tapahtumat'},
-    newGame:'Uusi ottelu', lang:'In English', undo:'Kumoa', undone:'Kumottu: ',
-    teamFouls:'Joukkuevirheet', bonus:'raja täynnä',
+    newGame:'Uusi ottelu', lang:'In English', undo:'↶ Kumoa', undone:'Kumottu: ', menu:'Valikko', all:'Kaikki →', recent:'Tapahtumat', views:'Näkymät',
+    teamFouls:'Joukkuevirheet', tfShort:'JV', bonus:'raja täynnä',
     period: p => p[0] === 'Q' ? p[1] + '. jakso' : p[2] + '. jatkoaika',
     acts: {ftm:'VH sisään', ftx:'VH ohi', foul:'Virhe', oreb:'Hyökk. levypallo', dreb:'Puol. levypallo', ast:'Syöttö', stl:'Riisto', blk:'Torjunta', tov:'Menetys'},
     kinds: {layup:'Lay-up', jump:'Hyppyheitto', dunk:'Donkki', hook:'Koukku', floater:'Floater', tip:'Tip-in'},
@@ -192,9 +214,9 @@ const L = {
     assistQ:'Syöttö?', noAssist:'Ei syöttöä', reboundQ:'Levypallo?', noReb:'Ei levypalloa', fdQ:'Kehen virhe tehtiin?', noFd:'Ei tiedossa', fb:'Nopea hyökkäys',
     team:'Joukkue', teamHelp:'Joukkueen levypallo, menetys tai virhe', teamSuffix:' (joukkue)',
     hint:'Napauta kenttää heiton kohdalta, tai valitse ensin pelaaja ja sitten tilasto.',
-    hintFull:'Napauta kenttää heiton kohdalta sen korin puolella, johon heitettiin. Joukkueet vaihtavat puolta tauolla automaattisesti.', swap:'Vaihda puolet',
+    hintFull:'Napauta kenttää heiton kohdalta sen korin puolella, johon heitettiin. Joukkueet vaihtavat puolta tauolla automaattisesti.', swap:'⇄ Vaihda puolet',
     hintSel: n => `<b>${n}</b> valittu. Napauta kenttää heitolle tai painiketta muulle tilastolle.`,
-    pline: (p, f) => `${p} p, ${f} ${f === 1 ? 'virhe' : 'virhettä'}`,
+    pline: (p, f) => `${p} p · ${f} v`, plineLong: (p, f) => `${p} pistettä, ${f} ${f === 1 ? 'virhe' : 'virhettä'}`,
     setupHome:'Kotijoukkue', setupAway:'Vierasjoukkue', homeDef:'Koti', awayDef:'Vieras',
     playersLabel:'Pelaajat, yksi per rivi (numero ja nimi)',
     setupNote:'Uuden ottelun aloitus poistaa kaikki kirjatut tapahtumat. Pelaajalistat säilyvät.', start:'Aloita ottelu',
@@ -218,8 +240,8 @@ const L = {
   },
   en: {
     tabs: {game:'Game', box:'Box score', shots:'Shot chart', log:'Log'},
-    newGame:'New game', lang:'Suomeksi', undo:'Undo', undone:'Undone: ',
-    teamFouls:'Team fouls', bonus:'bonus',
+    newGame:'New game', lang:'Suomeksi', undo:'↶ Undo', undone:'Undone: ', menu:'Menu', all:'All →', recent:'Events', views:'Views',
+    teamFouls:'Team fouls', tfShort:'TF', bonus:'bonus',
     period: p => p,
     acts: {ftm:'FT made', ftx:'FT missed', foul:'Foul', oreb:'Off. rebound', dreb:'Def. rebound', ast:'Assist', stl:'Steal', blk:'Block', tov:'Turnover'},
     kinds: {layup:'Layup', jump:'Jump shot', dunk:'Dunk', hook:'Hook', floater:'Floater', tip:'Tip-in'},
@@ -228,9 +250,9 @@ const L = {
     assistQ:'Assist?', noAssist:'No assist', reboundQ:'Rebound?', noReb:'No rebound', fdQ:'Who was fouled?', noFd:'Not known', fb:'Fast break',
     team:'Team', teamHelp:'Team rebound, turnover or foul', teamSuffix:' (team)',
     hint:'Tap the court where a shot was taken, or pick a player first and then a stat.',
-    hintFull:'Tap where the shot was taken, on the side of the basket it went at. Teams switch sides at half-time automatically.', swap:'Switch sides',
+    hintFull:'Tap where the shot was taken, on the side of the basket it went at. Teams switch sides at half-time automatically.', swap:'⇄ Switch sides',
     hintSel: n => `<b>${n}</b> selected. Tap the court for a shot, or a button for another stat.`,
-    pline: (p, f) => `${p} pts, ${f} ${f === 1 ? 'foul' : 'fouls'}`,
+    pline: (p, f) => `${p} p · ${f} f`, plineLong: (p, f) => `${p} points, ${f} ${f === 1 ? 'foul' : 'fouls'}`,
     setupHome:'Home team', setupAway:'Away team', homeDef:'Home', awayDef:'Away',
     playersLabel:'Players, one per line (number and name)',
     setupNote:'Starting a new game clears all recorded events. The rosters stay as typed here.', start:'Start game',
@@ -335,24 +357,26 @@ const HALF_LINES = `<rect class="c-paint" x="505" y="0" width="490" height="580"
       <path d="M625 120L625 157.5A125 125 0 0 0 875 157.5L875 120"/>
       <line x1="660" y1="120" x2="840" y2="120" stroke-width="12"/>
       <circle cx="750" cy="157.5" r="22.5"/>`;
+// Koko kenttä keskialue lyhennettynä (oikea pituus 2800 cm): takakentän heitot piirretään keskiviivan eteen.
+const FL = 2300, MID = FL / 2;
 function homeLeftIn(period){ const second = !['Q1','Q2'].includes(period); return (S.homeLeft !== false) !== second; }
 function leftTeam(period){ return homeLeftIn(period) ? 'home' : 'away'; }
 function toFull(e){
-  const left = leftTeam(e.period) === e.team;
-  return left ? {x: e.y, y: 1500 - e.x} : {x: 2800 - e.y, y: e.x};
+  const left = leftTeam(e.period) === e.team, d = Math.min(e.y, MID - 30);
+  return left ? {x: d, y: 1500 - e.x} : {x: FL - d, y: e.x};
 }
 function fullCourtSVG(shots){
   const lt = leftTeam(S.period), rt = other(lt);
-  return `<svg id="mainCourt" class="court" viewBox="0 0 2800 1500" role="img">
-    <rect class="c-floor" width="2800" height="1500"/>
-    <text class="c-label" x="1330" y="130" text-anchor="end">← ${esc(S[lt].name)}</text>
-    <text class="c-label" x="1470" y="130">${esc(S[rt].name)} →</text>
+  return `<svg id="mainCourt" class="court" viewBox="0 0 ${FL} 1500" role="img">
+    <rect class="c-floor" width="${FL}" height="1500"/>
+    <text class="c-label" x="${MID - 60}" y="130" text-anchor="end">← ${esc(S[lt].name)}</text>
+    <text class="c-label" x="${MID + 60}" y="130">${esc(S[rt].name)} →</text>
     <g class="c-lines">
       <g transform="matrix(0 -1 1 0 0 1500)">${HALF_LINES}</g>
-      <g transform="matrix(0 1 -1 0 2800 0)">${HALF_LINES}</g>
-      <line x1="1400" y1="0" x2="1400" y2="1500"/>
-      <circle cx="1400" cy="750" r="180"/>
-      <rect x="3" y="3" width="2794" height="1494"/>
+      <g transform="matrix(0 1 -1 0 ${FL} 0)">${HALF_LINES}</g>
+      <line x1="${MID}" y1="0" x2="${MID}" y2="1500"/>
+      <circle cx="${MID}" cy="750" r="180"/>
+      <rect x="3" y="3" width="${FL - 6}" height="1494"/>
     </g>
     <g style="pointer-events:none;opacity:.85">${shots.map(s => { const p = toFull(s); return mark(s, p.x, p.y); }).join('')}</g>
   </svg>`;
@@ -360,10 +384,10 @@ function fullCourtSVG(shots){
 function fullTap(svg, ev){
   const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
   const p = pt.matrixTransform(svg.getScreenCTM().inverse());
-  const xf = Math.max(0, Math.min(2800, p.x)), yf = Math.max(0, Math.min(1500, p.y));
-  const left = xf < 1400;
-  const h = left ? {x: 1500 - yf, y: xf} : {x: yf, y: 2800 - xf};
-  startShot(Math.round(h.x), Math.round(Math.min(1400, h.y)), left ? leftTeam(S.period) : other(leftTeam(S.period)));
+  const xf = Math.max(0, Math.min(FL, p.x)), yf = Math.max(0, Math.min(1500, p.y));
+  const left = xf < MID;
+  const h = left ? {x: 1500 - yf, y: xf} : {x: yf, y: FL - xf};
+  startShot(Math.round(h.x), Math.round(h.y), left ? leftTeam(S.period) : other(leftTeam(S.period)));
 }
 function courtPoint(svg, ev){
   const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
@@ -464,21 +488,19 @@ function copyCsv(){
 /* ---------- Rendering ---------- */
 function renderHeader(){
   const st = stats(S);
-  const side = t => { const f = teamFouls(S, t, S.period); return `<div class="side ${t}"><span class="tn">${esc(S[t].name)}</span><span class="sc">${st.tot[t].pts}</span><span class="tf ${f >= 4 ? 'bonus' : ''}">${T.teamFouls} ${f}${f >= 4 ? ' (' + T.bonus + ')' : ''}</span></div>`; };
-  $('#hdr').innerHTML = `${side('home')}
-    <div class="mid"><select id="period" aria-label="Period">${PERIODS.map(p => `<option value="${p}" ${p === S.period ? 'selected' : ''}>${T.period(p)}</option>`).join('')}</select>
-    <button class="btn sm" data-act="undo" ${S.events.length ? '' : 'disabled'}>${T.undo}</button></div>
-    ${side('away')}`;
+  const side = t => { const f = teamFouls(S, t, S.period), tf = `${T.teamFouls} ${f}${f >= 4 ? ' (' + T.bonus + ')' : ''}`;
+    return `<div class="side ${t}"><span class="tn">${esc(S[t].name)}</span><span class="sc">${st.tot[t].pts}</span><span class="tf ${f >= 4 ? 'bonus' : ''}" title="${tf}" aria-label="${tf}">${T.tfShort} ${f}</span></div>`; };
+  $('#hdr').innerHTML = `<nav class="tabs" aria-label="${T.views}">${Object.entries(T.tabs).map(([v, l]) => `<button class="tab ${tab === v ? 'on' : ''}" data-act="tab" data-v="${v}" ${tab === v ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>
+    <div class="score">${side('home')}<select id="period" aria-label="Period">${PERIODS.map(p => `<option value="${p}" ${p === S.period ? 'selected' : ''}>${T.period(p)}</option>`).join('')}</select>${side('away')}</div>
+    <div class="tools"><button class="btn" data-act="menu" aria-label="${T.menu}">⋯</button></div>`;
   $('#period').onchange = e => { S.period = e.target.value; save(); renderAll(); };
-  $('#tabs').innerHTML = Object.entries(T.tabs).map(([v, l]) => `<button class="tab ${tab === v ? 'on' : ''}" data-act="tab" data-v="${v}">${l}</button>`).join('') +
-    `<button class="tab new" data-act="newgame">${T.newGame}</button><button class="tab" data-act="lang" lang="${lang === 'fi' ? 'en' : 'fi'}">${T.lang}</button>`;
 }
 
 function rosterCol(t, st){
   return `<div><h3 class="tname ${t}">${esc(S[t].name)}</h3><div class="plist">
     ${S[t].players.map(p => { const s = st[t][p.id]; const on = sel && sel.team === t && sel.pid === p.id;
       return `<button class="pl ${t} ${on ? 'on' : ''} ${s.pf >= 5 ? 'out' : ''}" data-act="sel" data-team="${t}" data-pid="${p.id}" aria-pressed="${on}">
-        <b>${esc(p.num)}</b><span class="nm">${esc(p.name)}</span><span class="ln">${T.pline(s.pts, s.pf)}</span></button>`; }).join('')}
+        <b>${esc(p.num)}</b><span class="nm">${esc(p.name)}</span><span class="ln"><span aria-hidden="true">${T.pline(s.pts, s.pf)}</span><span class="vh">${T.plineLong(s.pts, s.pf)}</span></span></button>`; }).join('')}
     <button class="pl ${t} teamb ${sel && sel.team === t && !sel.pid ? 'on' : ''}" data-act="sel" data-team="${t}" data-pid=""><b>${T.team}</b><span class="ln">${T.teamHelp}</span></button>
   </div></div>`;
 }
@@ -489,21 +511,20 @@ function renderGame(){
   if (FULL_MQ.matches) {
     const lt = leftTeam(S.period);
     $('#view').innerHTML = `<div class="game full">
-      <div><div class="courthead"><p class="hint">${sel ? T.hintSel(esc(pname(sel.team, sel.pid))) : T.hintFull}</p><button class="btn sm" data-act="swap">${T.swap}</button></div>
-      ${fullCourtSVG(S.events.filter(e => e.type === 'shot' && e.period === S.period))}</div>
-      <div class="fullpanel">${rosterCol(lt, st)}
-        <div class="acts">${ACTS.map(v => `<button class="act" data-act="stat" data-v="${v}">${T.acts[v]}</button>`).join('')}</div>
-        ${rosterCol(other(lt), st)}</div></div>`;
+      <div class="courtcol"><div class="courthead"><p class="hint">${sel ? T.hintSel(esc(pname(sel.team, sel.pid))) : T.hintFull}</p><button class="btn sm" data-act="swap">${T.swap}</button></div>
+      ${fullCourtSVG(S.events.filter(e => e.type === 'shot' && e.period === S.period))}${recentCard(3)}</div>
+      <div class="side-panel"><div class="acts">${ACTS.map(v => `<button class="act" data-act="stat" data-v="${v}">${T.acts[v]}</button>`).join('')}</div>
+        <div class="rosters">${rosterCol(lt, st)}${rosterCol(other(lt), st)}</div></div></div>`;
     $('#mainCourt').addEventListener('click', ev => fullTap(ev.currentTarget, ev));
     return;
   }
   const hint = sel ? T.hintSel(esc(pname(sel.team, sel.pid))) : T.hint;
   $('#view').innerHTML = `<div class="game">
-    <div><p class="hint">${hint}</p>${courtSVG(S.events.filter(e => e.type === 'shot' && e.period === S.period), 'mainCourt', true)}</div>
+    <div class="courtcol"><p class="hint">${hint}</p>${courtSVG(S.events.filter(e => e.type === 'shot' && e.period === S.period), 'mainCourt', true)}</div>
     <div>
       <div class="acts">${ACTS.map(v => `<button class="act" data-act="stat" data-v="${v}">${T.acts[v]}</button>`).join('')}</div>
       <div class="rosters">${rosterCol('home', st)}${rosterCol('away', st)}</div>
-    </div></div>`;
+    </div>${recentCard(5)}</div>`;
   $('#mainCourt').addEventListener('click', ev => { const p = courtPoint(ev.currentTarget, ev); startShot(p.x, p.y); });
 }
 
@@ -545,10 +566,19 @@ function renderShots(){
   $('#shotFilter').onchange = e => { shotFilter = e.target.value; renderShots(); };
 }
 
+function logItem(e, compact){
+  const del = compact ? `<button class="ib" data-act="del" data-id="${e.id}" aria-label="${T.remove}: ${esc(describe(e))}">✕</button>` : `<button class="btn sm" data-act="del" data-id="${e.id}">${T.remove}</button>`;
+  return `<li class="${e.parent ? 'child' : ''}"><span class="per">${e.period.replace('Q','')}</span><span class="dot ${e.team}"></span><span class="tx">${esc(describe(e))}</span>${del}</li>`;
+}
+function recentCard(n){
+  const items = S.events.slice(-n).reverse().map(e => logItem(e, true)).join('');
+  return `<section class="recent" aria-labelledby="recent-h"><div class="rh"><h2 id="recent-h">${T.recent}</h2><div>
+    <button class="btn sm" data-act="undo" ${S.events.length ? '' : 'disabled'}>${T.undo}</button><button class="btn sm" data-act="tab" data-v="log">${T.all}</button></div></div>
+    ${items ? `<ul class="log">${items}</ul>` : `<p class="empty">${T.logEmpty}</p>`}</section>`;
+}
 function renderLog(){
   if (!S.events.length) { $('#view').innerHTML = `<p class="empty">${T.logEmpty}</p>`; return; }
-  const items = [...S.events].reverse().map(e => `<li class="${e.parent ? 'child' : ''}"><span class="per">${e.period.replace('Q','')}</span><span class="dot ${e.team}"></span><span class="tx">${esc(describe(e))}</span><button class="btn sm" data-act="del" data-id="${e.id}">${T.remove}</button></li>`).join('');
-  $('#view').innerHTML = `<ul class="log">${items}</ul><p class="note">${T.logNote}</p>`;
+  $('#view').innerHTML = `<ul class="log">${[...S.events].reverse().map(e => logItem(e)).join('')}</ul><p class="note">${T.logNote}</p>`;
 }
 
 function renderAll(){
@@ -560,7 +590,7 @@ function renderAll(){
 /* ---------- Events ---------- */
 const H = {
   tab: d => { tab = d.v; renderAll(); window.scrollTo(0, 0); },
-  lang: () => { lang = lang === 'fi' ? 'en' : 'fi'; T = L[lang]; try { localStorage.setItem(LANGKEY, lang); } catch(e){} renderAll(); },
+  lang: () => { lang = lang === 'fi' ? 'en' : 'fi'; T = L[lang]; try { localStorage.setItem(LANGKEY, lang); } catch(e){} closeSheet(); renderAll(); },
   sel: d => { const pid = d.pid || null; sel = (sel && sel.team === d.team && sel.pid === pid) ? null : {team: d.team, pid}; renderAll(); },
   stat: d => doStat(d.v),
   undo: () => { const e = S.events[S.events.length - 1]; if (!e) return; const txt = describe(e); removeEv(e.id); toast(T.undone + txt); },
@@ -572,6 +602,9 @@ const H = {
   shot: d => recordShot(d.v === 'made'),
   del: d => removeEv(+d.id),
   swap: () => { S.homeLeft = !(S.homeLeft !== false); save(); renderAll(); },
+  menu: () => openSheet(`<h2>${T.menu}</h2><div class="menu">
+    <button class="btn" data-act="newgame">${T.newGame}</button><button class="btn" data-act="lang" lang="${lang === 'fi' ? 'en' : 'fi'}">${T.lang}</button></div>
+    <div class="sheet-foot"><button class="btn" data-act="close">${T.close}</button></div>`),
   newgame: () => setupSheet(),
   setupSave: () => setupSave(),
   copycsv: () => copyCsv(),
