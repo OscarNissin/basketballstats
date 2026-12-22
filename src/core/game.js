@@ -167,6 +167,22 @@ export function insertChild(g, parentId, ev) {
   return child;
 }
 
+/**
+ * Heiton tai vapaaheiton tuloksen korjaus. Tulokseen sopimattomat liitokset ja aukot poistetaan: sisään menneellä heitolla ei ole
+ * levypalloa eikä torjuntaa, ohi menneellä ei syöttöä.
+ * @param {Game} g @param {number} id @param {boolean} made @returns {GameEvent[]} poistetut liitokset
+ */
+export function setResult(g, id, made) {
+  const e = g.events.find(x => x.id === id);
+  if (!e || (e.type !== 'shot' && e.type !== 'ft')) throw new Error('ei heittoa: ' + id);
+  e.made = made;
+  const bad = made ? ['reb', 'blk'] : ['ast'];
+  const removed = g.events.filter(c => c.parent === id && bad.includes(c.type));
+  g.events = g.events.filter(c => !removed.includes(c));
+  if (e.open) { e.open = e.open.filter(k => !bad.includes(k)); if (!e.open.length) delete e.open; }
+  return removed;
+}
+
 /** Merkitsee aukon käsitellyksi (täytetty tai todettu, ettei tietoa ole). @param {Game} g @param {number} id @param {OpenItem} item */
 export function resolve(g, id, item) {
   const e = g.events.find(x => x.id === id);
