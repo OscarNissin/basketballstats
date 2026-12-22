@@ -113,6 +113,10 @@ main#view{max-width:1400px;margin:auto;padding:12px}
 .big.later{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn);font-size:21px}
 .big:disabled{opacity:.4;cursor:default}
 .ask.fill{border-color:var(--warn)}
+.ask.edit{border-color:var(--sel)}
+.big.danger{background:var(--surface);color:var(--ink);border:2px solid var(--ink);font-size:21px}
+.log .ib{flex:none}
+.log li .ib+.ib,.log li .ib+.btn{margin-left:-4px}
 .btn.warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn);font-weight:700}
 .badge{font-size:12px;font-weight:700;color:var(--warn);background:var(--warn-bg);padding:3px 8px;border-radius:999px;flex:none}
 .openw{color:var(--warn);font-size:13px}
@@ -221,7 +225,7 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate, rebOff, queue, insertChild, resolve } from './src/core/game.js';
+import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate, rebOff, queue, insertChild, resolve, setResult } from './src/core/game.js';
 const KEY = 'bbstats-v1', LANGKEY = 'bbstats-lang';
 const ACTS = ['reb','stl','foul','ast'];
 
@@ -235,6 +239,8 @@ const L = {
     actSub: {reb:'HL / PL päätellään', stl:'riistäjä → menettäjä', foul:'→ kehen tehtiin', ast:'myös heiton jälkeen'}, ftGroup:'Vapaaheitto',
     shotQ:'Heitto: tulos ja heittäjä', blocked:'Torjuttu', blockQ:'Kuka torjui?', kindLabel:'Heittotapa', stlQ:'Riisto: kuka?', onlyTov:'Pelkkä menetys', tovQ:'Kuka menetti pallon?',
     pickHint:'Valitse pelaaja listasta.', pickHintTeam:'Valitse pelaaja tai Joukkue.',
+    edit:'Muokkaa', done:'Valmis', editHint:'Vaihda pelaaja valitsemalla toinen listasta.', editHintShot:'Vaihda heittäjä listasta tai napauta kenttää siirtääksesi heiton paikkaa.',
+    removedLinks: l => 'Poistettu tulokseen sopimaton: ' + l,
     later:'Myöhemmin', laterNeedsTeam:'Valitse joukkueen Joukkue-nappi: heittäjä täydennetään myöhemmin.', changeRes:'vaihda', back:'Takaisin kirjaukseen', skipNow:'Ohita nyt', none:'Ei',
     queueBtn: n => `Täydennettävät (${n})`, fillCtx: (n, per, d) => `Täydennettävät: ${n} jäljellä · ${per} · ${d}`, allFilled:'Kaikki täydennetty', openBadge:'kesken',
     openWhat: {pid:'heittäjä?', ast:'syöttö?', reb:'levypallo?', blk:'torjuja?', tov:'menettäjä?', fd:'kehen virhe tehtiin?'},
@@ -277,6 +283,8 @@ const L = {
     actSub: {reb:'off./def. inferred', stl:'stealer → loser', foul:'→ who was fouled', ast:'also after a shot'}, ftGroup:'Free throw',
     shotQ:'Shot: result and shooter', blocked:'Blocked', blockQ:'Who blocked it?', kindLabel:'Shot type', stlQ:'Steal: who?', onlyTov:'Turnover only', tovQ:'Who lost the ball?',
     pickHint:'Pick a player from the list.', pickHintTeam:'Pick a player or Team.',
+    edit:'Edit', done:'Done', editHint:'Pick another player from the list to change it.', editHintShot:'Pick another shooter from the list, or tap the court to move the shot.',
+    removedLinks: l => 'Removed, no longer fits the result: ' + l,
     later:'Later', laterNeedsTeam:'Pick the Team button of the shooting team: the shooter is filled in later.', changeRes:'change', back:'Back to recording', skipNow:'Skip for now', none:'None',
     queueBtn: n => `To complete (${n})`, fillCtx: (n, per, d) => `To complete: ${n} left · ${per} · ${d}`, allFilled:'Everything completed', openBadge:'open',
     openWhat: {pid:'shooter?', ast:'assist?', reb:'rebound?', blk:'blocker?', tov:'who lost it?', fd:'who was fouled?'},
@@ -423,7 +431,7 @@ function fullTap(svg, ev){
   const xf = Math.max(0, Math.min(FL, p.x)), yf = Math.max(0, Math.min(1500, p.y));
   const left = xf < MID;
   const h = left ? {x: 1500 - yf, y: xf} : {x: yf, y: FL - xf};
-  startShot(Math.round(h.x), Math.round(h.y), left ? leftTeam(S.period) : other(leftTeam(S.period)));
+  courtTap(Math.round(h.x), Math.round(h.y), left ? leftTeam(S.period) : other(leftTeam(S.period)));
 }
 function courtPoint(svg, ev){
   const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
@@ -455,7 +463,41 @@ function startShot(x, y, teamHint){
        teams: teamHint ? [teamHint] : ['home','away'], team: pre ? pre.team : null, pid: pre ? pre.pid : null, res: null};
   sel = null; renderAll(); focusIn('.ask [data-act="res"]');
 }
+function courtTap(x, y, teamHint){
+  if (F && F.edit && F.ev.type === 'shot') { Object.assign(F.ev, {x, y, pts: isThree(x, y) ? 3 : 2}); save(); renderAll(); }
+  else startShot(x, y, teamHint);
+}
+/* Muokkaus samassa paneelissa: pelaaja vaihdetaan listasta, heiton paikka kentältä; muutokset tallentuvat heti. */
+function startEdit(id){
+  const e = S.events.find(x => x.id === id); if (!e) return;
+  tab = 'game'; sel = null; fillSkip = null;
+  F = {edit:true, ev:e, teams:['home','away'], allowTeam: ['reb','tov','foul'].includes(e.type)};
+  renderAll(); focusIn('.ask [data-act]');
+}
+function editPlayer(t, pid){
+  const e = F.ev, parent = e.parent ? S.events.find(x => x.id === e.parent) : null;
+  e.team = t; e.pid = pid;
+  if (pid) resolve(S, e.id, 'pid');
+  if (e.type === 'reb' && parent) e.off = t === parent.team;
+  save(); renderAll();
+}
+function editResult(made){
+  const removed = setResult(S, F.ev.id, made);
+  save(); renderAll();
+  if (removed.length) toast(T.removedLinks(removed.map(describe).join(', ')));
+}
+function editPanel(){
+  const e = F.ev, isShot = e.type === 'shot', hasResult = isShot || e.type === 'ft';
+  const seg = (on, act, v, label) => `<button class="segb ${on ? 'on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${on}">${label}</button>`;
+  return `<section class="ask edit" aria-labelledby="ask-h">
+    <div class="askhead"><div><p class="ctx">${T.period(e.period)}</p><h2 id="ask-h">${esc(describe(e))}</h2></div></div>
+    ${hasResult ? `<div class="askopts"><div class="seg" role="group">${seg(e.made, 'emade', 1, T.made)}${seg(!e.made, 'emade', 0, T.missed)}</div>
+      ${isShot ? `<div class="seg" role="group">${[2,3].map(v => seg(e.pts === v, 'epts', v, v + 'p')).join('')}</div>` : ''}</div>` : ''}
+    <p class="askhint">${isShot ? T.editHintShot : T.editHint}</p>
+    <div class="bigrow3"><button class="big danger" data-act="del" data-id="${e.id}">✕ ${T.remove}</button><span></span><button class="big skip" data-act="back">${T.done}</button></div></section>`;
+}
 function answer(t, pid){
+  if (F.edit) return editPlayer(t, pid);
   if (F.q === 'shot') {
     F.team = t; F.pid = pid; F.deferred = !pid;   // Joukkue = heittäjä täydennetään myöhemmin
     if (F.res) commitShot(); else { renderAll(); focusIn('.ask [data-act="res"]'); }
@@ -555,7 +597,7 @@ function actsPanel(){
   return `<div class="acts"><div class="ftpair" role="group" aria-label="${T.ftGroup}">${['ftm','ftx'].map(v => `<button class="act ${v}" data-act="stat" data-v="${v}">${T.acts[v]}</button>`).join('')}</div>
     ${ACTS.map(v => `<button class="act" data-act="stat" data-v="${v}"><span>${T.acts[v]}</span><small>${T.actSub[v]}</small></button>`).join('')}</div>`;
 }
-function panelTop(){ return F ? askPanel() : actsPanel(); }
+function panelTop(){ return !F ? actsPanel() : F.edit ? editPanel() : askPanel(); }
 function tapRing(){
   const e = F && (F.q === 'shot' ? F : F.ev && F.ev.type === 'shot' ? F.ev : null);
   if (!e) return '';
@@ -610,7 +652,7 @@ function renderHeader(){
 
 function rosterCol(t, st){
   const live = F && F.teams.includes(t);
-  const isOn = pid => F ? (F.q === 'shot' && F.team === t && F.pid === pid) : !!(sel && sel.team === t && sel.pid === pid);
+  const isOn = pid => F ? (F.edit ? F.ev.team === t && F.ev.pid === pid : F.q === 'shot' && F.team === t && F.pid === pid) : !!(sel && sel.team === t && sel.pid === pid);
   const dis = pid => F ? (!live || (pid ? pid === F.exclude : !(F.q === 'shot' || F.allowTeam))) : false;
   return `<div><h3 class="tname ${t}">${esc(S[t].name)}</h3><div class="plist">
     ${S[t].players.map(p => { const s = st[t][p.id]; const on = isOn(p.id);
@@ -641,7 +683,7 @@ function renderGame(){
       ${panelTop()}
       <div class="rosters">${rosterCol('home', st)}${rosterCol('away', st)}</div>
     </div>${recentCard(5)}</div>`;
-  $('#mainCourt').addEventListener('click', ev => { const p = courtPoint(ev.currentTarget, ev); startShot(p.x, p.y); });
+  $('#mainCourt').addEventListener('click', ev => { const p = courtPoint(ev.currentTarget, ev); courtTap(p.x, p.y); });
   bindKind();
 }
 function bindKind(){ const k = $('#kind'); if (k) k.onchange = e => { F.kind = e.target.value; }; }
@@ -685,8 +727,9 @@ function renderShots(){
 }
 
 function logItem(e, compact){
+  const edit = e.type === 'lineup' || e.type === 'sub' ? '' : `<button class="ib" data-act="edit" data-id="${e.id}" aria-label="${T.edit}: ${esc(describe(e))}">✎</button>`;
   const del = compact ? `<button class="ib" data-act="del" data-id="${e.id}" aria-label="${T.remove}: ${esc(describe(e))}">✕</button>` : `<button class="btn sm" data-act="del" data-id="${e.id}">${T.remove}</button>`;
-  return `<li class="${e.parent ? 'child' : ''}"><span class="per">${e.period.replace('Q','')}</span><span class="dot ${e.team}"></span><span class="tx">${esc(describe(e))}${e.open?.length ? `<br><span class="openw">${e.open.map(k => T.openWhat[k]).join(', ')}</span>` : ''}</span>${e.open?.length ? `<span class="badge">${T.openBadge}</span>` : ''}${del}</li>`;
+  return `<li class="${e.parent ? 'child' : ''}"><span class="per">${e.period.replace('Q','')}</span><span class="dot ${e.team}"></span><span class="tx">${esc(describe(e))}${e.open?.length ? `<br><span class="openw">${e.open.map(k => T.openWhat[k]).join(', ')}</span>` : ''}</span>${e.open?.length ? `<span class="badge">${T.openBadge}</span>` : ''}${edit}${del}</li>`;
 }
 function recentCard(n){
   const items = S.events.slice(-n).reverse().map(e => logItem(e, true)).join('');
@@ -716,6 +759,9 @@ const H = {
   unres: () => { F.res = null; renderAll(); focusIn('.ask [data-act="res"]'); },
   back: () => { F = null; fillSkip = null; renderAll(); },
   fill: () => startFill(),
+  edit: d => startEdit(+d.id),
+  emade: d => editResult(d.v === '1'),
+  epts: d => { F.ev.pts = +d.v; save(); renderAll(); },
   res: d => { F.res = d.v; if (F.pid || F.deferred) commitShot(); else { renderAll(); focusIn('.side-panel .pl:not(:disabled)'); } },
   undo: () => { F = null; const e = S.events[S.events.length - 1]; if (!e) return; const txt = describe(e); removeEv(e.id); toast(T.undone + txt); },
   close: () => closeSheet(),

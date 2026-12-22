@@ -1,7 +1,7 @@
 // Laskennan testit (node --test). Vain synteettistä dataa.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other, queue, lineups, plusMinus, rebOff, insertChild, resolve } from '../src/core/game.js';
+import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other, queue, lineups, plusMinus, rebOff, insertChild, resolve, setResult } from '../src/core/game.js';
 
 /** Ottelu, jossa tapahtumat annetaan ilman id:tä ja jaksoa (oletus Q1). */
 function game(events, period = 'Q1') {
@@ -176,4 +176,18 @@ test('resolve: aukko poistuu ja tyhjä lista katoaa; jono päivittyy', () => {
   resolve(g, 1, 'ast');
   assert.equal('open' in g.events[0], false);
   assert.equal(queue(g).length, 0);
+});
+
+test('setResult: tuloksen korjaus poistaa sopimattomat liitokset ja aukot', () => {
+  const g = game([shot('home', 'h1', 2, false, { open: ['blk'] }), { type: 'reb', team: 'away', pid: 'a1', off: false, parent: 1 }, { type: 'foul', team: 'away', pid: 'a1', parent: 1 }]);
+  const removed = setResult(g, 1, true);
+  assert.deepEqual(removed.map(e => e.type), ['reb']);
+  assert.deepEqual(g.events.map(e => e.type), ['shot', 'foul']);
+  assert.equal('open' in g.events[0], false);
+  assert.equal(stats(g).tot.home.pts, 2);
+  assert.equal(stats(g).tot.away.dreb, 0);
+  const g2 = game([shot('home', 'h1', 2, true, { open: ['ast'] }), { type: 'ast', team: 'home', pid: 'h2', parent: 1 }]);
+  assert.equal(setResult(g2, 1, false).length, 1);
+  assert.equal(stats(g2).home.h2.ast, 0);
+  assert.throws(() => setResult(g2, 99, true));
 });
