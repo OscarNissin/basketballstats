@@ -1,7 +1,7 @@
 // Laskennan testit (node --test). Vain synteettistä dataa.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other, queue, lineups, plusMinus, rebOff, insertChild, resolve, setResult, insertBefore } from '../src/core/game.js';
+import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other, queue, lineups, plusMinus, rebOff, insertChild, resolve, setResult, insertBefore, periodScores } from '../src/core/game.js';
 
 /** Ottelu, jossa tapahtumat annetaan ilman id:tä ja jaksoa (oletus Q1). */
 function game(events, period = 'Q1') {
@@ -206,4 +206,11 @@ test('isThree: heitto omalta puoliskolta (syvyys yli 1400 cm) on aina kolmonen',
   assert.equal(isThree(750, 1401), true);
   assert.equal(isThree(750, 2700), true);
   assert.equal(inPaint(750, 2000), false);
+});
+
+test('periodScores: jaksot viimeiseen käytettyyn asti, pisteet heitoista ja vapaaheitoista', () => {
+  const g = game([shot('home', 'h1', 3, true), shot('away', 'a1', 2, true), { type: 'ft', team: 'home', pid: 'h1', made: true }, shot('away', 'a1', 2, false)], 'Q1');
+  g.events[1].period = 'Q3';
+  assert.deepEqual(periodScores(g), [{ period: 'Q1', home: 4, away: 0 }, { period: 'Q2', home: 0, away: 0 }, { period: 'Q3', home: 0, away: 2 }]);
+  assert.deepEqual(periodScores(game([], 'Q2')).map(r => r.period), ['Q1', 'Q2']);
 });

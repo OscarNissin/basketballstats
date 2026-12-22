@@ -163,7 +163,7 @@ main#view{max-width:1400px;margin:auto;padding:12px}
 .setup{display:grid;gap:14px}
 @media (min-width:600px){.setup{grid-template-columns:1fr 1fr}}
 .setup label{display:block;font-weight:600;font-size:15px;margin-bottom:8px}
-.setup input,.setup textarea,.copybox{display:block;width:100%;margin-top:4px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-weight:400}
+.setup input,.setup textarea{display:block;width:100%;margin-top:4px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-weight:400}
 .setup textarea{resize:vertical}
 .note{color:var(--muted);font-size:14px}
 
@@ -189,8 +189,42 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 .log li{display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
 .log li:last-child{border-bottom:0}
 .log li.child{padding-left:34px;color:var(--muted)}
-.cmp table{max-width:520px}
-.cmp td:nth-child(n+2),.cmp th:nth-child(n+2){text-align:right}
+.rep{display:grid;gap:22px}
+.rep-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.rep-head .kicker{margin:0;font-size:13px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.rep-head h1{margin:2px 0;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:36px;line-height:1.1}
+.rep-head h1 .home,.rep-cmp th.home{color:var(--home)} .rep-head h1 .away,.rep-cmp th.away{color:var(--away)}
+.rep-head .note{margin:0}
+.rep-actions{display:flex;gap:8px;flex-wrap:wrap}
+.rep-actions .btn{min-height:44px}
+.rep h2{margin:0 0 6px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:22px}
+.rep-cmp{justify-self:center;width:100%;max-width:760px}
+.rep-cmp h2{text-align:center}
+.rep-cmp .tablewrap{margin-bottom:6px}
+.rep-cmp table{table-layout:fixed;font-size:15px}
+.rep-cmp col{width:33%} .rep-cmp col.mid{width:34%}
+.rep-cmp td,.rep-cmp th{white-space:normal}
+.rep-cmp td:first-child,.rep-cmp thead th:first-child{text-align:right;font-weight:600;padding-right:14px}
+.rep-cmp tbody th{text-align:center;font-weight:400;color:var(--muted);font-size:14px}
+.rep-cmp td:last-child,.rep-cmp thead th:last-child{text-align:left;font-weight:600;padding-left:14px}
+.rep-cmp thead th{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:18px;font-weight:700}
+.rep-cmp .note{text-align:center;margin:0}
+.rep-box .tablewrap{margin-bottom:0}
+.legend-txt{margin:0;font-size:13px}
+@media print{
+  :root,:root:not([data-theme="light"]),:root[data-theme="dark"]{--bg:#fff;--surface:#fff;--ink:#17202B;--muted:#5D6B7A;--line:#CBD3DC;--home:#1D4E9E;--away:#B8322A;color-scheme:light}
+  header.top,.rep-actions,#toast,#overlay,body::before{display:none!important}
+  body{background:#fff;font-size:12px}
+  main#view{max-width:none;padding:0}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .rep{gap:12px}
+  .tablewrap{overflow:visible;border-radius:0}
+  .rep-box,.rep-cmp{break-inside:avoid}
+  table{font-size:11px} th,td{padding:3px 6px}
+  tr.pct td,.rep-cmp tbody th{font-size:inherit}
+  .rep-cmp table{font-size:12px}
+  @page{margin:12mm}
+}
 .courthead{display:flex;gap:12px;align-items:center;justify-content:space-between}
 .full .rosters{margin-top:0}
 .full .plist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
@@ -230,7 +264,7 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate, rebOff, queue, insertChild, resolve, setResult, lineups, plusMinus, insertBefore } from './src/core/game.js';
+import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate, rebOff, queue, insertChild, resolve, setResult, lineups, plusMinus, insertBefore, periodScores } from './src/core/game.js';
 const KEY = 'bbstats-v1', LANGKEY = 'bbstats-lang';
 const ACTS = ['reb','stl','foul','ast'];
 
@@ -265,9 +299,11 @@ const L = {
     playersLabel:'Pelaajat, yksi per rivi (numero ja nimi)',
     setupNote:'Uuden ottelun aloitus poistaa kaikki kirjatut tapahtumat. Pelaajalistat säilyvät.', start:'Aloita ottelu',
     cols:['#','Pelaaja','P','KH','3P','VH','HL','PL','LP','S','R','T','M','V','SV'],
-    total:'Yhteensä', pctRow:'Prosentit', copy:'Kopioi tilastot CSV-muodossa', copied:'Tilastot kopioitu', csvTitle:'Tilastot CSV-muodossa', csvSub:'Valitse kaikki ja kopioi.',
+    total:'Yhteensä', pctRow:'Prosentit', print:'Tulosta / PDF', csvBtn:'Excel (CSV)', share:'Jaa', shareFail:'Jakaminen ei onnistunut: ', reportKicker:'Tilastot', periodsLine:'Jaksot', fileBase:'tilastot', csvSep:';',
+    cmpRows:{pts:'Pisteet', fg:'Kenttäheitot', two:'2 p', three:'3 p', ft:'Vapaaheitot', reb:'Levypallot (HL + PL)', ast:'Syötöt', tov:'Menetykset', stl:'Riistot', blk:'Torjunnat', pf:'Virheet'},
+    legend:'P pisteet · KH kenttäheitot · 3P kolmoset · VH vapaaheitot · HL/PL hyökkäys-/puolustuslevypallot · LP levypallot · S syötöt · R riistot · T torjunnat · M menetykset · V virheet · SV saadut virheet · VT vaihtoon tulot · +/- pisteero pelaajan ollessa kentällä.',
     csvH:['Joukkue','#','Pelaaja','P','KH sis','KH yr','3P sis','3P yr','VH sis','VH yr','HL','PL','LP','S','R','T','M','V','SV'],
-    cmpTitle:'Joukkueet', cmp:{paint:'Pisteet maalialueelta', sc:'Toisen mahdollisuuden pisteet', pot:'Pisteet menetyksistä', fb:'Nopean hyökkäyksen pisteet', lead:'Suurin johto'},
+    cmpTitle:'Joukkuetilastot', cmp:{paint:'Pisteet maalialueelta', sc:'Toisen mahdollisuuden pisteet', pot:'Pisteet menetyksistä', fb:'Nopean hyökkäyksen pisteet', lead:'Suurin johto'},
     leadLine: (c, t) => `Johto vaihtui ${c} kertaa, tasatilanteita ${t}.`,
     cmpNote:'Toisen mahdollisuuden pisteet ja pisteet menetyksistä lasketaan tapahtumien järjestyksestä, joten ne ovat niin tarkkoja kuin levypallot ja menetykset on kirjattu.',
     both:'Molemmat joukkueet',
@@ -314,7 +350,9 @@ const L = {
     playersLabel:'Players, one per line (number and name)',
     setupNote:'Starting a new game clears all recorded events. The rosters stay as typed here.', start:'Start game',
     cols:['#','Player','PTS','FG','3P','FT','OR','DR','REB','AST','STL','BLK','TO','PF','FD'],
-    total:'Total', pctRow:'Percentages', copy:'Copy box score as CSV', copied:'Box score copied as CSV', csvTitle:'Box score as CSV', csvSub:'Select all and copy.',
+    total:'Total', pctRow:'Percentages', print:'Print / PDF', csvBtn:'Excel (CSV)', share:'Share', shareFail:'Sharing failed: ', reportKicker:'Box score', periodsLine:'Periods', fileBase:'boxscore', csvSep:',',
+    cmpRows:{pts:'Points', fg:'Field goals', two:'2-pointers', three:'3-pointers', ft:'Free throws', reb:'Rebounds (off. + def.)', ast:'Assists', tov:'Turnovers', stl:'Steals', blk:'Blocks', pf:'Fouls'},
+    legend:'PTS points · FG field goals · 3P threes · FT free throws · OR/DR offensive/defensive rebounds · REB rebounds · AST assists · STL steals · BLK blocks · TO turnovers · PF fouls · FD fouls drawn · IN times subbed in · +/- point difference while on court.',
     csvH:['Team','#','Player','PTS','FGM','FGA','3PM','3PA','FTM','FTA','OREB','DREB','REB','AST','STL','BLK','TO','PF','FD'],
     cmpTitle:'Team comparison', cmp:{paint:'Points in the paint', sc:'Second-chance points', pot:'Points off turnovers', fb:'Fast-break points', lead:'Biggest lead'},
     leadLine: (c, t) => `The lead changed ${c} times, and the game was tied ${t} times.`,
@@ -689,26 +727,37 @@ function setupSheet(){
 }
 function setupSave(){
   const parse = t => parseRoster($('#r-' + t).value, t);
-  S = {v:VERSION, home:{name: $('#n-home').value.trim() || T.homeDef, players: parse('home')},
+  S = {v:VERSION, started:new Date().toISOString(), home:{name: $('#n-home').value.trim() || T.homeDef, players: parse('home')},
        away:{name: $('#n-away').value.trim() || T.awayDef, players: parse('away')},
        period:'Q1', events:[], seq:1};
   sel = null; tab = 'game'; save(); closeSheet(); renderAll();
 }
 
 function csvText(){
-  const st = stats(S), ent = lineups(S).entries, pm = plusMinus(S);
+  const st = stats(S), ent = lineups(S).entries, pm = plusMinus(S), sep = T.csvSep;
   const row = (t, num, name, s, k) => [S[t].name, num, name, s.pts, s.fgm, s.fga, s.tpm, s.tpa, s.ftm, s.fta, s.oreb, s.dreb, s.oreb + s.dreb, s.ast, s.stl, s.blk, s.tov, s.pf, s.fd,
     k && hasLineup(t) ? ent[k] ?? 0 : '', k && hasLineup(t) ? pm[k] ?? 0 : ''];
   const lines = [[...T.csvH, ...T.csvSub]];
   for (const t of ['home','away']) { for (const p of S[t].players) lines.push(row(t, p.num, p.name, st[t][p.id], t + ':' + p.id)); lines.push(row(t, '', T.total, st.tot[t])); }
-  return lines.map(r => r.map(v => { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\n');
+  return lines.map(r => r.map(v => { v = String(v); return v.includes(sep) || /["\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(sep)).join('\r\n');
 }
-function copyCsv(){
-  const text = csvText();
-  const fallback = () => { openSheet(`<h2>${T.csvTitle}</h2><p class="sub">${T.csvSub}</p><textarea class="copybox" rows="12" readonly>${esc(text)}</textarea><div class="sheet-foot"><button class="btn" data-act="close">${T.close}</button></div>`); $('#sheet textarea').select(); };
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast(T.copied), fallback);
-  else fallback();
+// Excel avaa UTF-8:n oikein vain BOM-merkin kanssa; erotin kielen mukaan (suomalainen Excel käyttää puolipistettä).
+function csvFile(){
+  const day = S.started ? S.started.slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const slug = (T.fileBase + '-' + S.home.name + '-' + S.away.name + '-' + day).toLowerCase().replace(/[^a-z0-9åäö]+/g, '-').replace(/^-|-$/g, '');
+  return new File(['\ufeff' + csvText()], slug + '.csv', {type:'text/csv;charset=utf-8'});
 }
+function downloadCsv(){
+  const f = csvFile(), url = URL.createObjectURL(f), a = document.createElement('a');
+  a.href = url; a.download = f.name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function shareCsv(){
+  const f = csvFile();
+  navigator.share({files:[f], title:f.name}).catch(e => { if (e.name !== 'AbortError') toast(T.shareFail + e.message); });
+}
+const pad = n => String(n).padStart(2, '0');
+function fmtDateTime(iso){ const d = new Date(iso); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 
 /* ---------- Rendering ---------- */
 function renderHeader(){
@@ -762,20 +811,36 @@ function bindKind(){ const k = $('#kind'); if (k) k.onchange = e => { F.kind = e
 const pmFmt = n => n > 0 ? '+' + n : String(n);
 function renderBox(){
   const st = stats(S), adv = advanced(S), ent = lineups(S).entries, pm = plusMinus(S), lu = hasLineup;
+  const H = st.tot.home, A = st.tot.away;
+  const mp = (m, a) => `${m}/${a} (${pct(m, a)})`;
+  const rows = [
+    [T.cmpRows.pts, H.pts, A.pts], [T.cmpRows.fg, mp(H.fgm, H.fga), mp(A.fgm, A.fga)],
+    [T.cmpRows.two, mp(H.fgm - H.tpm, H.fga - H.tpa), mp(A.fgm - A.tpm, A.fga - A.tpa)], [T.cmpRows.three, mp(H.tpm, H.tpa), mp(A.tpm, A.tpa)],
+    [T.cmpRows.ft, mp(H.ftm, H.fta), mp(A.ftm, A.fta)],
+    [T.cmpRows.reb, `${H.oreb + H.dreb} (${H.oreb} + ${H.dreb})`, `${A.oreb + A.dreb} (${A.oreb} + ${A.dreb})`],
+    ...['ast','tov','stl','blk','pf'].map(k => [T.cmpRows[k], H[k], A[k]]),
+    ...Object.entries(T.cmp).map(([k, l]) => [l, adv.r.home[k], adv.r.away[k]])];
+  const cmp = `<section class="rep-cmp"><h2>${T.cmpTitle}</h2><div class="tablewrap"><table>
+      <colgroup><col><col class="mid"><col></colgroup>
+      <thead><tr><th class="home">${esc(S.home.name)}</th><th></th><th class="away">${esc(S.away.name)}</th></tr></thead>
+      <tbody>${rows.map(([l, a, b]) => `<tr><td>${a}</td><th scope="row">${l}</th><td>${b}</td></tr>`).join('')}</tbody>
+    </table></div><p class="note">${T.leadLine(adv.changes, adv.ties)}</p></section>`;
   const cells = s => `<td>${s.pts}</td><td>${s.fgm}/${s.fga}</td><td>${s.tpm}/${s.tpa}</td><td>${s.ftm}/${s.fta}</td><td>${s.oreb}</td><td>${s.dreb}</td><td>${s.oreb + s.dreb}</td><td>${s.ast}</td><td>${s.stl}</td><td>${s.blk}</td><td>${s.tov}</td>`;
   const table = t => { const tot = st.tot[t];
-    return `<h2 class="sec ${t}">${esc(S[t].name)}</h2><div class="tablewrap"><table>
+    return `<section class="rep-box"><h2 class="sec ${t}">${esc(S[t].name)}</h2><div class="tablewrap"><table>
       <thead><tr>${T.cols.map(c => `<th>${c}</th>`).join('')}${lu(t) ? T.subCols.map(([a, l]) => `<th><abbr title="${l}">${a}</abbr></th>`).join('') : ''}</tr></thead>
       <tbody>${S[t].players.map(p => { const s = st[t][p.id], k = t + ':' + p.id; return `<tr><td>${esc(p.num)}</td><td>${esc(p.name)}</td>${cells(s)}<td class="${s.pf >= 5 ? 'dq' : ''}">${s.pf}</td><td>${s.fd}</td>${lu(t) ? `<td>${ent[k] ?? 0}</td><td>${pmFmt(pm[k] ?? 0)}</td>` : ''}</tr>`; }).join('')}</tbody>
       <tfoot><tr><td></td><td>${T.total}</td>${cells(tot)}<td>${tot.pf}</td><td>${tot.fd}</td>${lu(t) ? '<td></td><td></td>' : ''}</tr>
       <tr class="pct"><td></td><td>${T.pctRow}</td><td></td><td>${pct(tot.fgm, tot.fga)}</td><td>${pct(tot.tpm, tot.tpa)}</td><td>${pct(tot.ftm, tot.fta)}</td><td colspan="${lu(t) ? 11 : 9}"></td></tr></tfoot>
-    </table></div>`; };
-  const cmp = `<h2 class="sec">${T.cmpTitle}</h2><div class="tablewrap cmp"><table>
-      <thead><tr><th></th><th>${esc(S.home.name)}</th><th>${esc(S.away.name)}</th></tr></thead>
-      <tbody>${Object.entries(T.cmp).map(([k, l]) => `<tr><td>${l}</td><td>${adv.r.home[k]}</td><td>${adv.r.away[k]}</td></tr>`).join('')}</tbody>
-    </table></div>
-    <p class="note">${T.leadLine(adv.changes, adv.ties)} ${T.cmpNote}</p>`;
-  $('#view').innerHTML = table('home') + table('away') + cmp + `<button class="btn" data-act="copycsv">${T.copy}</button>`;
+    </table></div></section>`; };
+  const per = periodScores(S).map(r => `${r.home}–${r.away}`).join(' · ');
+  $('#view').innerHTML = `<article class="rep">
+    <header class="rep-head"><div><p class="kicker">${T.reportKicker}${S.started ? ' · ' + fmtDateTime(S.started) : ''}</p>
+      <h1><span class="home">${esc(S.home.name)} ${H.pts}</span> – <span class="away">${A.pts} ${esc(S.away.name)}</span></h1>
+      <p class="note">${T.periodsLine} ${per}</p></div>
+      <div class="rep-actions"><button class="btn primary" data-act="print">${T.print}</button><button class="btn" data-act="csv">${T.csvBtn}</button>
+        ${navigator.canShare && navigator.canShare({files:[new File([''], 'x.csv', {type:'text/csv'})]}) ? `<button class="btn" data-act="share">${T.share}</button>` : ''}</div></header>
+    ${cmp}${table('home')}${table('away')}<p class="note legend-txt">${T.legend}</p></article>`;
 }
 
 function renderShots(){
@@ -849,7 +914,9 @@ const H = {
     <div class="sheet-foot"><button class="btn" data-act="close">${T.close}</button></div>`),
   newgame: () => setupSheet(),
   setupSave: () => setupSave(),
-  copycsv: () => copyCsv(),
+  print: () => window.print(),
+  csv: () => downloadCsv(),
+  share: () => shareCsv(),
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
