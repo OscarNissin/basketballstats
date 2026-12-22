@@ -1,0 +1,110 @@
+// Laskennan testit (node --test). Vain synteettistä dataa.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other } from '../src/core/game.js';
+
+/** Ottelu, jossa tapahtumat annetaan ilman id:tä ja jaksoa (oletus Q1). */
+function game(events, period = 'Q1') {
+  return {
+    home: { name: 'TESTI Koti', players: [{ id: 'h1', num: '4', name: 'Aatu' }, { id: 'h2', num: '7', name: 'Onni' }] },
+    away: { name: 'TESTI Vieras', players: [{ id: 'a1', num: '5', name: 'Joona' }] },
+    period, seq: events.length + 1,
+    events: events.map((e, i) => ({ id: i + 1, period: 'Q1', pid: null, ...e })),
+  };
+}
+const shot = (team, pid, pts, made, extra = {}) => ({ type: 'shot', team, pid, pts, made, kind: 'jump', x: 750, y: 900, ...extra });
+
+test('stats: heitot, vapaaheitot ja muut tilastot pelaajalle ja joukkueelle', () => {
+  const g = game([
+    shot('home', 'h1', 2, true), shot('home', 'h1', 3, true), shot('home', 'h1', 3, false),
+    { type: 'ft', team: 'home', pid: 'h1', made: true }, { type: 'ft', team: 'home', pid: 'h1', made: false },
+    { type: 'reb', team: 'home', pid: 'h2', off: true }, { type: 'reb', team: 'home', pid: 'h2', off: false },
+    { type: 'ast', team: 'home', pid: 'h2' }, { type: 'stl', team: 'home', pid: 'h2' }, { type: 'blk', team: 'home', pid: 'h2' },
+    { type: 'tov', team: 'home', pid: 'h2' }, { type: 'foul', team: 'home', pid: 'h2' }, { type: 'fd', team: 'home', pid: 'h2' },
+  ]);
+  const st = stats(g);
+  assert.deepEqual({ ...st.home.h1 }, { pts: 6, fgm: 2, fga: 3, tpm: 1, tpa: 2, ftm: 1, fta: 2, oreb: 0, dreb: 0, ast: 0, stl: 0, blk: 0, tov: 0, pf: 0, fd: 0 });
+  assert.deepEqual({ ...st.home.h2 }, { pts: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, oreb: 1, dreb: 1, ast: 1, stl: 1, blk: 1, tov: 1, pf: 1, fd: 1 });
+  assert.equal(st.tot.home.pts, 6);
+  assert.equal(st.tot.away.pts, 0);
+});
+
+test('stats: joukkueelle kirjattu ja poistetun pelaajan tapahtuma vain yhteensä-rivillä', () => {
+  const g = game([{ type: 'reb', team: 'away', pid: null, off: false }, shot('away', 'poistettu', 2, true)]);
+  const st = stats(g);
+  assert.equal(st.tot.away.dreb, 1);
+  assert.equal(st.tot.away.pts, 2);
+  assert.equal(st.away.a1.dreb + st.away.a1.pts, 0);
+  assert.equal(st.away.poistettu, undefined);
+});
+
+test('advanced: toisen mahdollisuuden pisteet, pisteet menetyksistä, maalialue ja nopea hyökkäys', () => {
+  const g = game([
+    shot('home', 'h1', 2, false), { type: 'reb', team: 'home', pid: 'h2', off: true },
+    shot('home', 'h2', 2, true, { x: 750, y: 200 }),                       // toinen mahdollisuus, maalialue
+    { type: 'tov', team: 'away', pid: 'a1' }, shot('home', 'h1', 3, true, { fb: true }), // menetyksestä, nopea hyökkäys
+    { type: 'stl', team: 'away', pid: 'a1' }, { type: 'ft', team: 'away', pid: 'a1', made: true }, // oma riisto → pisteet menetyksistä
+  ]);
+  const { r } = advanced(g);
+  assert.deepEqual(r.home, { paint: 2, sc: 2, pot: 3, fb: 3, lead: 5 });
+  assert.deepEqual(r.away, { paint: 0, sc: 0, pot: 1, fb: 0, lead: 0 });
+});
+
+test('advanced: puolustuslevypallo ja vastustajan heitto nollaavat toisen mahdollisuuden', () => {
+  const g = game([
+    { type: 'reb', team: 'home', pid: 'h1', off: true }, { type: 'reb', team: 'away', pid: 'a1', off: false }, shot('home', 'h1', 2, true),
+    { type: 'reb', team: 'home', pid: 'h1', off: true }, shot('away', 'a1', 2, false), shot('home', 'h1', 2, true),
+  ]);
+  assert.equal(advanced(g).r.home.sc, 0);
+});
+
+test('advanced: suurin johto, johdon vaihdot ja tasatilanteet', () => {
+  const g = game([
+    shot('home', 'h1', 2, true), shot('away', 'a1', 3, true), shot('home', 'h1', 2, true), // 2–0, 2–3, 4–3
+    shot('away', 'a1', 2, false), { type: 'ft', team: 'away', pid: 'a1', made: true },       // 4–4
+    shot('home', 'h1', 3, true), shot('home', 'h1', 3, true),                                 // 10–4
+  ]);
+  const a = advanced(g);
+  assert.equal(a.r.home.lead, 6);
+  assert.equal(a.r.away.lead, 1);
+  assert.equal(a.changes, 2);
+  assert.equal(a.ties, 1);
+});
+
+test('teamFouls: vain pelaajien virheet kyseisessä jaksossa', () => {
+  const g = game([{ type: 'foul', team: 'home', pid: 'h1' }, { type: 'foul', team: 'home', pid: null },
+    { type: 'foul', team: 'home', pid: 'h2', period: 'Q2' }, { type: 'foul', team: 'away', pid: 'a1' }]);
+  assert.equal(teamFouls(g, 'home', 'Q1'), 1);
+  assert.equal(teamFouls(g, 'home', 'Q2'), 1);
+  assert.equal(teamFouls(g, 'away', 'Q1'), 1);
+});
+
+test('isThree ja inPaint: rajat FIBA-mitoin', () => {
+  assert.equal(isThree(89, 299), true);    // kulma, viivan ulkopuolella
+  assert.equal(isThree(90, 299), false);   // kulman viiva
+  assert.equal(isThree(1411, 100), true);
+  assert.equal(isThree(750, 157.5 + 675), false); // kaarella
+  assert.equal(isThree(750, 157.5 + 676), true);
+  assert.equal(inPaint(505, 580), true);
+  assert.equal(inPaint(504, 300), false);
+  assert.equal(inPaint(750, 581), false);
+});
+
+test('pct ja other', () => {
+  assert.equal(pct(1, 3), '33%');
+  assert.equal(pct(0, 0), '–');
+  assert.equal(other('home'), 'away');
+});
+
+test('parseRoster: numero ja nimi eri muodoissa, tyhjät rivit pois', () => {
+  assert.deepEqual(parseRoster('4 Matti\n\n#7 - Juho\n12\nVille', 'home'), [
+    { id: 'h1', num: '4', name: 'Matti' }, { id: 'h2', num: '7', name: 'Juho' },
+    { id: 'h3', num: '12', name: '#12' }, { id: 'h4', num: '', name: 'Ville' },
+  ]);
+  assert.deepEqual(parseRoster('  ', 'away'), []);
+});
+
+test('migrate: vanhat heittotyypit avaimiksi', () => {
+  const g = game([shot('home', 'h1', 2, true, { kind: 'Jump shot' }), shot('home', 'h1', 2, true, { kind: 'layup' })]);
+  assert.deepEqual(migrate(g).events.map(e => e.kind), ['jump', 'layup']);
+});

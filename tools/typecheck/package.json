@@ -1,0 +1,8 @@
+{
+  "name": "basketballstats-typecheck",
+  "private": true,
+  "description": "Tyyppitarkistus (tsc --noEmit, JSDoc). Vain kehitystyökalu: sovelluksessa ei ole käännösvaihetta.",
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}
