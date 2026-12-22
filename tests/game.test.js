@@ -201,3 +201,9 @@ test('insertBefore: unohtunut vaihto ennen tilastoa, jolloin +/- ja vaihtoon tul
   assert.deepEqual(lineups(g).entries, { 'home:h1': 1, 'home:h2': 1 });
   assert.throws(() => insertBefore(g, 99, { type: 'sub', team: 'home', pid: null }));
 });
+
+test('isThree: heitto omalta puoliskolta (syvyys yli 1400 cm) on aina kolmonen', () => {
+  assert.equal(isThree(750, 1401), true);
+  assert.equal(isThree(750, 2700), true);
+  assert.equal(inPaint(750, 2000), false);
+});
