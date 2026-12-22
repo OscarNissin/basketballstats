@@ -18,13 +18,30 @@
  */
 /**
  * Ottelu. `v` = tietomallin versio (2: aukot ja vaihdot; puuttuu = 1).
- * @typedef {{v?: number, home: {name: string, players: Player[]}, away: {name: string, players: Player[]}, period: string,
+ * `started` = ottelun aloitushetki (ISO 8601, raportin päivämäärä).
+ * @typedef {{v?: number, started?: string, home: {name: string, players: Player[]}, away: {name: string, players: Player[]}, period: string,
  *   events: GameEvent[], seq: number, homeLeft?: boolean}} Game
  */
 /** @typedef {{pts: number, fgm: number, fga: number, tpm: number, tpa: number, ftm: number, fta: number, oreb: number, dreb: number, ast: number, stl: number, blk: number, tov: number, pf: number, fd: number}} StatLine */
 
 export const PERIODS = ['Q1', 'Q2', 'Q3', 'Q4', 'OT1', 'OT2', 'OT3'];
 export const KINDS = ['layup', 'jump', 'dunk', 'hook', 'floater', 'tip'];
+
+/**
+ * Pisteet jaksoittain ensimmäisestä jaksosta viimeiseen käytettyyn (nykyinen jakso tai myöhäisin tapahtuma).
+ * @param {Game} g @returns {{period: string, home: number, away: number}[]}
+ */
+export function periodScores(g) {
+  let last = PERIODS.indexOf(g.period);
+  for (const e of g.events) last = Math.max(last, PERIODS.indexOf(e.period));
+  const rows = PERIODS.slice(0, last + 1).map(period => ({ period, home: 0, away: 0 }));
+  for (const e of g.events) {
+    if (!e.made || (e.type !== 'shot' && e.type !== 'ft')) continue;
+    const r = rows[PERIODS.indexOf(e.period)];
+    if (r) r[e.team] += e.type === 'shot' ? (e.pts ?? 2) : 1;
+  }
+  return rows;
+}
 
 /** @param {Team} t @returns {Team} */
 export const other = t => t === 'home' ? 'away' : 'home';
