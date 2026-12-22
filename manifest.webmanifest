@@ -1,7 +1,7 @@
 {
   "name": "Koripallotilastot",
   "short_name": "Tilastot",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#EEF1F4",

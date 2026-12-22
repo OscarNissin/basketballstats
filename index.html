@@ -254,6 +254,28 @@ const L = {
     }
   }
 };
+// Siirto vanhasta osoitteesta (oscarnissin.github.io/basketballstats): selaimen muisti on osoitekohtainen, joten vanha sivu
+// lähettää tallennetun ottelun ja kielen osoitteen #-osassa (ei lähde palvelimelle). Laitteella jo olevaa ottelua ei korvata kysymättä.
+(function importMoved(){
+  const m = location.hash.match(/^#siirto=([A-Za-z0-9_-]+)$/);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+    const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+    if ((d.lang === 'fi' || d.lang === 'en') && !localStorage.getItem(LANGKEY)) localStorage.setItem(LANGKEY, d.lang);
+    if (typeof d.game !== 'string') return;
+    const g = JSON.parse(d.game);
+    if (!g || !g.home || !g.away || !Array.isArray(g.events)) throw new Error('virheellinen ottelu');
+    const cur = localStorage.getItem(KEY);
+    const curEvents = cur ? (JSON.parse(cur).events || []).length : 0;
+    if (cur === d.game) return;
+    if (curEvents && !confirm('Vanhasta osoitteesta siirretään tallennettu ottelu (' + g.home.name + ' – ' + g.away.name + '). Korvataanko tällä laitteella oleva ottelu?\n\nMove the saved game from the old address and replace the game on this device?')) return;
+    localStorage.setItem(KEY, d.game);
+  } catch (e) {
+    alert('Tallennetun ottelun siirto vanhasta osoitteesta epäonnistui / Moving the saved game failed: ' + e.message);
+  }
+})();
 let lang = (() => { try { return localStorage.getItem(LANGKEY) || 'fi'; } catch(e) { return 'fi'; } })();
 let T = L[lang];
 
