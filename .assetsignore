@@ -4,3 +4,5 @@
 .assetsignore
 *.md
 tests
+tools
+.gitignore

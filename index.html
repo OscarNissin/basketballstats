@@ -174,10 +174,9 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 <div id="overlay" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script>
+<script type="module">
+import { PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate } from './src/core/game.js';
 const KEY = 'bbstats-v1', LANGKEY = 'bbstats-lang';
-const KINDS = ['layup','jump','dunk','hook','floater','tip'];
-const PERIODS = ['Q1','Q2','Q3','Q4','OT1','OT2','OT3'];
 const ACTS = ['ftm','ftx','foul','oreb','dreb','ast','stl','blk','tov'];
 
 const L = {
@@ -284,16 +283,12 @@ let sel = null, tab = 'game', pending = null, pickCb = null, shotFilter = 'all';
 
 function blank(){ return {home:{name:T.homeDef,players:[]}, away:{name:T.awayDef,players:[]}, period:'Q1', events:[], seq:1}; }
 function load(){
-  try { const r = localStorage.getItem(KEY); if (!r) return null; const s = JSON.parse(r);
-    const old = {'Layup':'layup','Jump shot':'jump','Dunk':'dunk','Hook':'hook','Floater':'floater','Tip-in':'tip'};
-    for (const e of s.events) if (e.type === 'shot' && old[e.kind]) e.kind = old[e.kind];
-    return s; } catch(e){ return null; }
+  try { const r = localStorage.getItem(KEY); return r ? migrate(JSON.parse(r)) : null; } catch(e){ return null; }
 }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
 
 const $ = s => document.querySelector(s);
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function other(t){ return t === 'home' ? 'away' : 'home'; }
 function player(t, pid){ return S[t].players.find(p => p.id === pid); }
 function pname(t, pid){
   if (!pid) return S[t].name + T.teamSuffix;
@@ -308,65 +303,8 @@ function add(ev){ ev.id = S.seq++; ev.period = S.period; S.events.push(ev); save
 function removeEv(id){ S.events = S.events.filter(e => e.id !== id && e.parent !== id); save(); renderAll(); }
 function describe(e){ const f = T.d[e.type]; return f ? f(pname(e.team, e.pid), e) : pname(e.team, e.pid); }
 
-function blankStat(){ return {pts:0,fgm:0,fga:0,tpm:0,tpa:0,ftm:0,fta:0,oreb:0,dreb:0,ast:0,stl:0,blk:0,tov:0,pf:0,fd:0}; }
-function stats(){
-  const out = {home:{}, away:{}, tot:{home:blankStat(), away:blankStat()}};
-  for (const t of ['home','away']) for (const p of S[t].players) out[t][p.id] = blankStat();
-  for (const e of S.events) {
-    const rows = [out.tot[e.team]];
-    if (e.pid && out[e.team][e.pid]) rows.push(out[e.team][e.pid]);
-    for (const r of rows) {
-      switch (e.type) {
-        case 'shot': r.fga++; if (e.pts === 3) r.tpa++; if (e.made){ r.fgm++; r.pts += e.pts; if (e.pts === 3) r.tpm++; } break;
-        case 'ft': r.fta++; if (e.made){ r.ftm++; r.pts++; } break;
-        case 'reb': if (e.off) r.oreb++; else r.dreb++; break;
-        case 'ast': r.ast++; break;
-        case 'stl': r.stl++; break;
-        case 'blk': r.blk++; break;
-        case 'tov': r.tov++; break;
-        case 'foul': r.pf++; break;
-        case 'fd': r.fd++; break;
-      }
-    }
-  }
-  return out;
-}
-function inPaint(x, y){ return x >= 505 && x <= 995 && y <= 580; }
-function advanced(){
-  const r = {home:{paint:0,sc:0,pot:0,fb:0,lead:0}, away:{paint:0,sc:0,pot:0,fb:0,lead:0}};
-  const clear = () => ({sc:false, tov:false});
-  const fl = {home:clear(), away:clear()};
-  const score = {home:0, away:0};
-  let changes = 0, ties = 0, lastLeader = null;
-  for (const e of S.events) {
-    const t = e.team, o = other(t);
-    if (e.type === 'shot' || e.type === 'ft') {
-      fl[o] = clear();
-      if (e.made) {
-        const p = e.type === 'shot' ? e.pts : 1;
-        if (fl[t].sc) r[t].sc += p;
-        if (fl[t].tov) r[t].pot += p;
-        if (e.type === 'shot' && inPaint(e.x, e.y)) r[t].paint += p;
-        if (e.type === 'shot' && e.fb) r[t].fb += p;
-        score[t] += p;
-        const diff = score.home - score.away;
-        r.home.lead = Math.max(r.home.lead, diff); r.away.lead = Math.max(r.away.lead, -diff);
-        const now = diff > 0 ? 'home' : diff < 0 ? 'away' : null;
-        if (now === null) ties++;
-        else { if (lastLeader && lastLeader !== now) changes++; lastLeader = now; }
-      }
-    } else if (e.type === 'reb') {
-      if (e.off) fl[t].sc = true; else { fl[o] = clear(); fl[t] = clear(); }
-    } else if (e.type === 'tov') { fl[t] = clear(); fl[o] = {sc:false, tov:true}; }
-    else if (e.type === 'stl') { fl[o] = clear(); fl[t] = {sc:false, tov:true}; }
-  }
-  return {r, changes, ties};
-}
-function teamFouls(t){ return S.events.filter(e => e.type === 'foul' && e.team === t && e.pid && e.period === S.period).length; }
-function pct(m, a){ return a ? Math.round(100 * m / a) + '%' : '–'; }
 
 /* ---------- Court (FIBA half court, units = cm) ---------- */
-function isThree(x, y){ if (y <= 299) return x < 90 || x > 1410; return Math.hypot(x - 750, y - 157.5) > 675; }
 function mark(s, x, y){
   if (x === undefined) { x = s.x; y = s.y; }
   const c = s.team === 'home' ? 'var(--home)' : 'var(--away)';
@@ -502,10 +440,7 @@ function setupSheet(){
     <div class="sheet-foot">${S && S.events.length ? `<button class="btn" data-act="close">${T.cancel}</button>` : ''}<button class="btn primary" data-act="setupSave">${T.start}</button></div>`);
 }
 function setupSave(){
-  const parse = (t) => $('#r-' + t).value.split('\n').map(l => l.trim()).filter(Boolean).map((l, i) => {
-    const m = l.match(/^#?(\d{1,3})\s*[-.,:]?\s*(.*)$/);
-    return {id: t[0] + (i + 1), num: m ? m[1] : '', name: m ? (m[2] || '#' + m[1]) : l};
-  });
+  const parse = t => parseRoster($('#r-' + t).value, t);
   S = {home:{name: $('#n-home').value.trim() || T.homeDef, players: parse('home')},
        away:{name: $('#n-away').value.trim() || T.awayDef, players: parse('away')},
        period:'Q1', events:[], seq:1};
@@ -513,7 +448,7 @@ function setupSave(){
 }
 
 function csvText(){
-  const st = stats();
+  const st = stats(S);
   const row = (t, num, name, s) => [S[t].name, num, name, s.pts, s.fgm, s.fga, s.tpm, s.tpa, s.ftm, s.fta, s.oreb, s.dreb, s.oreb + s.dreb, s.ast, s.stl, s.blk, s.tov, s.pf, s.fd];
   const lines = [T.csvH];
   for (const t of ['home','away']) { for (const p of S[t].players) lines.push(row(t, p.num, p.name, st[t][p.id])); lines.push(row(t, '', T.total, st.tot[t])); }
@@ -528,8 +463,8 @@ function copyCsv(){
 
 /* ---------- Rendering ---------- */
 function renderHeader(){
-  const st = stats();
-  const side = t => { const f = teamFouls(t); return `<div class="side ${t}"><span class="tn">${esc(S[t].name)}</span><span class="sc">${st.tot[t].pts}</span><span class="tf ${f >= 4 ? 'bonus' : ''}">${T.teamFouls} ${f}${f >= 4 ? ' (' + T.bonus + ')' : ''}</span></div>`; };
+  const st = stats(S);
+  const side = t => { const f = teamFouls(S, t, S.period); return `<div class="side ${t}"><span class="tn">${esc(S[t].name)}</span><span class="sc">${st.tot[t].pts}</span><span class="tf ${f >= 4 ? 'bonus' : ''}">${T.teamFouls} ${f}${f >= 4 ? ' (' + T.bonus + ')' : ''}</span></div>`; };
   $('#hdr').innerHTML = `${side('home')}
     <div class="mid"><select id="period" aria-label="Period">${PERIODS.map(p => `<option value="${p}" ${p === S.period ? 'selected' : ''}>${T.period(p)}</option>`).join('')}</select>
     <button class="btn sm" data-act="undo" ${S.events.length ? '' : 'disabled'}>${T.undo}</button></div>
@@ -550,7 +485,7 @@ function rosterCol(t, st){
 
 const FULL_MQ = window.matchMedia('(min-width: 900px)');
 function renderGame(){
-  const st = stats();
+  const st = stats(S);
   if (FULL_MQ.matches) {
     const lt = leftTeam(S.period);
     $('#view').innerHTML = `<div class="game full">
@@ -573,7 +508,7 @@ function renderGame(){
 }
 
 function renderBox(){
-  const st = stats(), adv = advanced();
+  const st = stats(S), adv = advanced(S);
   const cells = s => `<td>${s.pts}</td><td>${s.fgm}/${s.fga}</td><td>${s.tpm}/${s.tpa}</td><td>${s.ftm}/${s.fta}</td><td>${s.oreb}</td><td>${s.dreb}</td><td>${s.oreb + s.dreb}</td><td>${s.ast}</td><td>${s.stl}</td><td>${s.blk}</td><td>${s.tov}</td>`;
   const table = t => { const tot = st.tot[t];
     return `<h2 class="sec ${t}">${esc(S[t].name)}</h2><div class="tablewrap"><table>
