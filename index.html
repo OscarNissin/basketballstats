@@ -175,7 +175,7 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-import { PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate } from './src/core/game.js';
+import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate } from './src/core/game.js';
 const KEY = 'bbstats-v1', LANGKEY = 'bbstats-lang';
 const ACTS = ['ftm','ftx','foul','oreb','dreb','ast','stl','blk','tov'];
 
@@ -281,7 +281,7 @@ let T = L[lang];
 let S = load();
 let sel = null, tab = 'game', pending = null, pickCb = null, shotFilter = 'all';
 
-function blank(){ return {home:{name:T.homeDef,players:[]}, away:{name:T.awayDef,players:[]}, period:'Q1', events:[], seq:1}; }
+function blank(){ return {v:VERSION, home:{name:T.homeDef,players:[]}, away:{name:T.awayDef,players:[]}, period:'Q1', events:[], seq:1}; }
 function load(){
   try { const r = localStorage.getItem(KEY); return r ? migrate(JSON.parse(r)) : null; } catch(e){ return null; }
 }
@@ -441,7 +441,7 @@ function setupSheet(){
 }
 function setupSave(){
   const parse = t => parseRoster($('#r-' + t).value, t);
-  S = {home:{name: $('#n-home').value.trim() || T.homeDef, players: parse('home')},
+  S = {v:VERSION, home:{name: $('#n-home').value.trim() || T.homeDef, players: parse('home')},
        away:{name: $('#n-away').value.trim() || T.awayDef, players: parse('away')},
        period:'Q1', events:[], seq:1};
   sel = null; tab = 'game'; save(); closeSheet(); renderAll();
