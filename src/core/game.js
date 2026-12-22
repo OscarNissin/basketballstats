@@ -183,6 +183,19 @@ export function setResult(g, id, made) {
   return removed;
 }
 
+/**
+ * Unohtunut vaihto kirjataan sen tapahtuman eteen, jonka takia se huomattiin (penkillä olevalle kirjattu tilasto), samaan jaksoon:
+ * +/- lasketaan tapahtumahetken kokoonpanosta.
+ * @param {Game} g @param {number} id @param {Omit<GameEvent, 'id' | 'period'>} ev @returns {GameEvent}
+ */
+export function insertBefore(g, id, ev) {
+  const at = g.events.findIndex(e => e.id === id);
+  if (at < 0) throw new Error('tapahtumaa ei löydy: ' + id);
+  const e = /** @type {GameEvent} */ ({ ...ev, id: g.seq++, period: g.events[at].period });
+  g.events.splice(at, 0, e);
+  return e;
+}
+
 /** Merkitsee aukon käsitellyksi (täytetty tai todettu, ettei tietoa ole). @param {Game} g @param {number} id @param {OpenItem} item */
 export function resolve(g, id, item) {
   const e = g.events.find(x => x.id === id);
