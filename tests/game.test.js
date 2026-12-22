@@ -1,7 +1,7 @@
 // Laskennan testit (node --test). Vain synteettistä dataa.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other } from '../src/core/game.js';
+import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other, queue, lineups, plusMinus } from '../src/core/game.js';
 
 /** Ottelu, jossa tapahtumat annetaan ilman id:tä ja jaksoa (oletus Q1). */
 function game(events, period = 'Q1') {
@@ -107,4 +107,43 @@ test('parseRoster: numero ja nimi eri muodoissa, tyhjät rivit pois', () => {
 test('migrate: vanhat heittotyypit avaimiksi', () => {
   const g = game([shot('home', 'h1', 2, true, { kind: 'Jump shot' }), shot('home', 'h1', 2, true, { kind: 'layup' })]);
   assert.deepEqual(migrate(g).events.map(e => e.kind), ['jump', 'layup']);
+});
+
+test('migrate: versionumero; vanhat tapahtumat kelpaavat sellaisinaan', () => {
+  const g = game([shot('home', 'h1', 2, true)]);
+  assert.equal(migrate(g).v, 2);
+  assert.equal(stats(g).home.h1.pts, 2);
+});
+
+test('queue: puuttuva pelaaja ja Myöhemmin-jatkokysymykset, vanhin ensin; täytetty poistuu', () => {
+  const g = game([shot('home', null, 2, true, { open: ['pid'] }), shot('away', 'a1', 3, false, { open: ['reb'] }),
+    shot('home', 'h1', 2, true, { open: [] }), shot('home', 'h2', 2, true)]);
+  assert.deepEqual(queue(g).map(e => e.id), [1, 2]);
+  assert.equal(stats(g).tot.home.pts, 6, 'pisteet tulokseen heti, vaikka heittäjä puuttuu');
+  g.events[0].pid = 'h1'; g.events[0].open = [];
+  assert.deepEqual(queue(g).map(e => e.id), [2]);
+  assert.equal(stats(g).home.h1.pts, 4);
+});
+
+test('lineups: aloittajat, vaihdot ja vaihtoon tulot; virheelliset vaihdot eivät kaada', () => {
+  const g = game([
+    { type: 'lineup', team: 'home', pids: ['h1'] }, { type: 'lineup', team: 'away', pids: ['a1'] },
+    { type: 'sub', team: 'home', out: ['h1'], in: ['h2'] },
+    { type: 'sub', team: 'home', out: ['ei-kentällä'], in: ['h1', 'h2'] }, // h2 jo kentällä, ulos vaihdettu ei kentällä
+  ]);
+  const l = lineups(g);
+  assert.deepEqual(l.after.get(3), { home: ['h2'], away: ['a1'] });
+  assert.deepEqual(l.now.home.sort(), ['h1', 'h2']);
+  assert.deepEqual(l.entries, { 'home:h1': 2, 'away:a1': 1, 'home:h2': 1 });
+});
+
+test('plusMinus: pisteet kentällä olleille; penkillä olevan tilasto ei muuta kokoonpanoa', () => {
+  const g = game([
+    { type: 'lineup', team: 'home', pids: ['h1'] }, { type: 'lineup', team: 'away', pids: ['a1'] },
+    shot('home', 'h1', 3, true), { type: 'ft', team: 'away', pid: 'a1', made: true },
+    { type: 'sub', team: 'home', out: ['h1'], in: ['h2'] },
+    shot('away', 'a1', 2, true), shot('home', 'h1', 2, true), // h1 penkillä: pisteet hänelle, +/- kentällä olleille
+  ]);
+  assert.deepEqual(plusMinus(g), { 'home:h1': 2, 'away:a1': -2, 'home:h2': 0 });
+  assert.equal(stats(g).home.h1.pts, 5);
 });

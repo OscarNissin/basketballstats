@@ -4,12 +4,23 @@
 /** @typedef {'home' | 'away'} Team */
 /** @typedef {{id: string, num: string, name: string}} Player */
 /**
- * Tapahtuma. `pid` puuttuu (null), kun tilasto kirjataan joukkueelle. `parent` = heitto tai virhe, johon syöttö, levypallo tai
- * virheen kohde liittyy. Heitolla x ja y kentän koordinaatteina senttimetreinä (puolikenttä 1500 × 1400, kori (750, 157.5)).
- * @typedef {{id: number, period: string, type: 'shot' | 'ft' | 'reb' | 'ast' | 'stl' | 'blk' | 'tov' | 'foul' | 'fd', team: Team,
- *   pid: string | null, parent?: number, pts?: 2 | 3, kind?: string, fb?: boolean, made?: boolean, off?: boolean, x?: number, y?: number}} GameEvent
+ * Puuttuva tieto (aukko): 'pid' = kuka (pakollinen; tilasto lasketaan siihen asti joukkueelle), muut = Myöhemmin-napilla jätetty
+ * jatkokysymys tapahtumaan: syöttö, levypallo, torjuja, menettäjä tai virheen kohde. Täytetty tieto poistuu listasta.
+ * @typedef {'pid' | 'ast' | 'reb' | 'blk' | 'tov' | 'fd'} OpenItem
  */
-/** @typedef {{home: {name: string, players: Player[]}, away: {name: string, players: Player[]}, period: string, events: GameEvent[], seq: number, homeLeft?: boolean}} Game */
+/**
+ * Tapahtuma. `pid` on null, kun tilasto kirjataan joukkueelle (tai pelaaja puuttuu, open sisältää 'pid'). `parent` = tapahtuma, johon
+ * syöttö, levypallo, torjunta, menetys tai virheen kohde liittyy. Heitolla x ja y kentän koordinaatteina senttimetreinä (puolikenttä
+ * 1500 × 1400, kori (750, 157.5)). Kokoonpano: 'lineup' = aloittajat (pids), 'sub' = vaihto (in sisään, out ulos).
+ * @typedef {{id: number, period: string, type: 'shot' | 'ft' | 'reb' | 'ast' | 'stl' | 'blk' | 'tov' | 'foul' | 'fd' | 'lineup' | 'sub',
+ *   team: Team, pid: string | null, parent?: number, pts?: 2 | 3, kind?: string, fb?: boolean, made?: boolean, off?: boolean,
+ *   x?: number, y?: number, open?: OpenItem[], pids?: string[], in?: string[], out?: string[]}} GameEvent
+ */
+/**
+ * Ottelu. `v` = tietomallin versio (2: aukot ja vaihdot; puuttuu = 1).
+ * @typedef {{v?: number, home: {name: string, players: Player[]}, away: {name: string, players: Player[]}, period: string,
+ *   events: GameEvent[], seq: number, homeLeft?: boolean}} Game
+ */
 /** @typedef {{pts: number, fgm: number, fga: number, tpm: number, tpa: number, ftm: number, fta: number, oreb: number, dreb: number, ast: number, stl: number, blk: number, tov: number, pf: number, fd: number}} StatLine */
 
 export const PERIODS = ['Q1', 'Q2', 'Q3', 'Q4', 'OT1', 'OT2', 'OT3'];
@@ -17,6 +28,8 @@ export const KINDS = ['layup', 'jump', 'dunk', 'hook', 'floater', 'tip'];
 
 /** @param {Team} t @returns {Team} */
 export const other = t => t === 'home' ? 'away' : 'home';
+
+export const VERSION = 2;
 
 /** @returns {StatLine} */
 export const blankStat = () => ({ pts: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, oreb: 0, dreb: 0, ast: 0, stl: 0, blk: 0, tov: 0, pf: 0, fd: 0 });
@@ -113,9 +126,47 @@ export function parseRoster(text, t) {
   });
 }
 
-/** Vanhojen versioiden heittotyypit (englanninkieliset nimet) avaimiksi. Muuttaa ottelua paikallaan. @param {Game} g @returns {Game} */
+/**
+ * Vanhan tallenteen muunnos nykyiseen malliin, paikallaan: heittotyyppien englanninkieliset nimet avaimiksi (ennen versiota 1) ja
+ * versionumero. Versiossa 1 ei ollut aukkoja eikä vaihtoja, joten tapahtumat kelpaavat sellaisinaan.
+ * @param {Game} g @returns {Game}
+ */
 export function migrate(g) {
   const old = { 'Layup': 'layup', 'Jump shot': 'jump', 'Dunk': 'dunk', 'Hook': 'hook', 'Floater': 'floater', 'Tip-in': 'tip' };
   for (const e of g.events) if (e.type === 'shot' && old[e.kind]) e.kind = old[e.kind];
+  g.v = VERSION;
   return g;
+}
+
+/** Täydennettävät: tapahtumat, joista puuttuu tietoa, vanhin ensin. @param {Game} g @returns {GameEvent[]} */
+export const queue = g => g.events.filter(e => e.open?.length);
+
+/**
+ * Kentällä olevat pelaajat jokaisen tapahtuman kohdalla: aloittajat (lineup korvaa joukkueen kokoonpanon) ja vaihdot. Ulos vaihdettu,
+ * joka ei ollut kentällä, ohitetaan, eikä samaa pelaajaa lisätä kahdesti: virheellinen kirjaus ei kaada laskentaa. Määrää ei rajata
+ * viiteen, koska väärin kirjatun vaihdon korjaus näkyy käyttöliittymässä.
+ * @param {Game} g @returns {{after: Map<number, Record<Team, string[]>>, now: Record<Team, string[]>, entries: Record<string, number>}}
+ *   after = kentällä tapahtuman jälkeen (id → joukkueittain), now = nyt, entries = vaihtoon tulot ('team:pid' → kerrat; aloitus on yksi)
+ */
+export function lineups(g) {
+  const on = { home: new Set(), away: new Set() };
+  const entries = {}, after = new Map();
+  const enter = (t, pid) => { if (!on[t].has(pid)) { on[t].add(pid); entries[t + ':' + pid] = (entries[t + ':' + pid] ?? 0) + 1; } };
+  for (const e of g.events) {
+    if (e.type === 'lineup') { on[e.team] = new Set(); for (const pid of e.pids ?? []) enter(e.team, pid); }
+    else if (e.type === 'sub') { for (const pid of e.out ?? []) on[e.team].delete(pid); for (const pid of e.in ?? []) enter(e.team, pid); }
+    after.set(e.id, { home: [...on.home], away: [...on.away] });
+  }
+  return { after, now: { home: [...on.home], away: [...on.away] }, entries };
+}
+
+/** Plus-miinus: kentällä olleille onnistuneiden heittojen ja vapaaheittojen pisteet, omat plussana ja vastustajan miinuksena. @param {Game} g @returns {Record<string, number>} 'team:pid' → +/- */
+export function plusMinus(g) {
+  const { after } = lineups(g), out = {};
+  for (const e of g.events) {
+    if (!((e.type === 'shot' || e.type === 'ft') && e.made)) continue;
+    const pts = e.type === 'shot' ? e.pts : 1, on = after.get(e.id);
+    for (const t of /** @type {Team[]} */ (['home', 'away'])) for (const pid of on[t]) out[t + ':' + pid] = (out[t + ':' + pid] ?? 0) + (t === e.team ? pts : -pts);
+  }
+  return out;
 }
