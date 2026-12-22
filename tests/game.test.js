@@ -1,7 +1,7 @@
 // Laskennan testit (node --test). Vain synteettistä dataa.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other, queue, lineups, plusMinus } from '../src/core/game.js';
+import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other, queue, lineups, plusMinus, rebOff } from '../src/core/game.js';
 
 /** Ottelu, jossa tapahtumat annetaan ilman id:tä ja jaksoa (oletus Q1). */
 function game(events, period = 'Q1') {
@@ -146,4 +146,14 @@ test('plusMinus: pisteet kentällä olleille; penkillä olevan tilasto ei muuta 
   ]);
   assert.deepEqual(plusMinus(g), { 'home:h1': 2, 'away:a1': -2, 'home:h2': 0 });
   assert.equal(stats(g).home.h1.pts, 5);
+});
+
+test('rebOff: hyökkäyslevypallo vain oman ohiheiton tai -vapaaheiton jälkeen', () => {
+  assert.equal(rebOff(game([]), 'home'), false);
+  const miss = game([shot('home', 'h1', 2, false)]);
+  assert.equal(rebOff(miss, 'home'), true);
+  assert.equal(rebOff(miss, 'away'), false);
+  assert.equal(rebOff(game([{ type: 'ft', team: 'away', pid: 'a1', made: false }, { type: 'foul', team: 'home', pid: 'h1' }]), 'away'), true);
+  assert.equal(rebOff(game([shot('home', 'h1', 2, false), { type: 'reb', team: 'home', pid: 'h2', off: true }]), 'home'), false);
+  assert.equal(rebOff(game([shot('home', 'h1', 2, false), shot('home', 'h1', 2, true)]), 'home'), false);
 });

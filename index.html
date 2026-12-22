@@ -83,9 +83,33 @@ main#view{max-width:1400px;margin:auto;padding:12px}
 .hint{margin:0;color:var(--muted);font-size:14px}
 .hint b{color:var(--ink)}
 
-.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.act{padding:12px 6px;border:1px solid var(--line);background:var(--surface);border-radius:8px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:600;font-size:20px}
-.act:active,.pl:active,.pbtn:active,.big:active{transform:translateY(1px)}
+.acts,.ask{height:212px}
+.acts{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:6px}
+.ftpair{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.ftpair .act{border:0;border-radius:0}
+.ftpair .ftm{border-right:1px solid var(--line);color:var(--ok)}
+.act small{display:block;font-family:"Barlow",system-ui,sans-serif;font-weight:400;font-size:12px;color:var(--muted)}
+.act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.05;padding:4px 6px;border:1px solid var(--line);background:var(--surface);border-radius:12px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;font-size:21px}
+.ask{display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:var(--surface);border:2px solid var(--ink);border-radius:12px}
+.askhead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.ask h2{margin:0;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:25px;line-height:1.1}
+.ask .ctx{margin:0;font-size:13px;color:var(--muted)}
+.askhint{margin:0;font-size:14px;color:var(--muted)}
+.askopts{display:flex;gap:6px;align-items:center}
+.askopts>*{white-space:nowrap}
+@media (max-width:899px){.acts,.ask{height:auto;min-height:212px}.askopts{flex-wrap:wrap}.askopts select{min-width:8em}.bigrow3 .big{min-height:84px}}
+.askopts .seg{margin:0;gap:4px}.askopts .segb{padding:6px 12px;min-height:36px}
+.askopts select{min-width:0;flex:1}
+.askopts select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:36px}
+.askopts .chip{padding:6px 12px;min-height:36px}
+.bigrow3{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;min-height:0}
+.bigrow3 .big{padding:4px;font-size:26px}
+.big.blkd{background:var(--ink);color:var(--surface)}
+.big.skip{background:var(--bg);color:var(--ink);border:1px solid var(--line);font-size:19px;line-height:1.1}
+.big.on{box-shadow:inset 0 0 0 4px var(--sel)}
+.pl:disabled{opacity:.35;cursor:default}
+.tapring{fill:none;stroke:var(--sel);stroke-width:16;pointer-events:none}
+.act:active,.pl:active:not(:disabled),.big:active{transform:translateY(1px)}
 .rosters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .tname{margin:0 0 6px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:21px;font-weight:700;padding-left:8px;border-left:5px solid;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tname.home{border-color:var(--home)} .tname.away{border-color:var(--away)}
@@ -111,7 +135,6 @@ main#view{max-width:1400px;margin:auto;padding:12px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
 .chip{padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--bg)}
 .chip.on,.segb.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
-.bigrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .big{padding:22px 10px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:30px;font-weight:700;border-radius:10px;border:0;color:#fff}
 .big.made{background:var(--ok)} .big.miss{background:var(--miss)}
 .sheet-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
@@ -119,14 +142,6 @@ main#view{max-width:1400px;margin:auto;padding:12px}
 .btn.primary{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 .btn.sm{padding:3px 10px;font-size:14px}
 .btn:disabled{opacity:.4;cursor:default}
-.pick-wrap{display:grid;gap:14px}
-@media (min-width:560px){.pick-wrap.two{grid-template-columns:1fr 1fr}}
-.pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
-.pbtn{display:flex;gap:8px;align-items:baseline;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:left;min-width:0}
-.pbtn b{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:23px}
-.pbtn.home b{color:var(--home)} .pbtn.away b{color:var(--away)}
-.pbtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pbtn.teamb{border-style:dashed}
 .setup{display:grid;gap:14px}
 @media (min-width:600px){.setup{grid-template-columns:1fr 1fr}}
 .setup label{display:block;font-weight:600;font-size:15px;margin-bottom:8px}
@@ -185,7 +200,7 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 
 #toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
-@media (prefers-reduced-motion:reduce){#toast{transition:none}.act:active,.pl:active,.pbtn:active,.big:active{transform:none}}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}.act:active,.pl:active,.big:active{transform:none}}
 </style>
 </head>
 <body>
@@ -197,9 +212,9 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate } from './src/core/game.js';
+import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate, rebOff } from './src/core/game.js';
 const KEY = 'bbstats-v1', LANGKEY = 'bbstats-lang';
-const ACTS = ['ftm','ftx','foul','oreb','dreb','ast','stl','blk','tov'];
+const ACTS = ['reb','stl','foul','ast'];
 
 const L = {
   fi: {
@@ -207,7 +222,10 @@ const L = {
     newGame:'Uusi ottelu', lang:'In English', undo:'↶ Kumoa', undone:'Kumottu: ', menu:'Valikko', all:'Kaikki →', recent:'Tapahtumat', views:'Näkymät',
     teamFouls:'Joukkuevirheet', tfShort:'JV', bonus:'raja täynnä',
     period: p => p[0] === 'Q' ? p[1] + '. jakso' : p[2] + '. jatkoaika',
-    acts: {ftm:'VH sisään', ftx:'VH ohi', foul:'Virhe', oreb:'Hyökk. levypallo', dreb:'Puol. levypallo', ast:'Syöttö', stl:'Riisto', blk:'Torjunta', tov:'Menetys'},
+    acts: {ftm:'VH ✓ sisään', ftx:'VH ✗ ohi', reb:'Levypallo', stl:'Riisto / menetys', foul:'Virhe', ast:'Syöttö'},
+    actSub: {reb:'HL / PL päätellään', stl:'riistäjä → menettäjä', foul:'→ kehen tehtiin', ast:'myös heiton jälkeen'}, ftGroup:'Vapaaheitto',
+    shotQ:'Heitto: tulos ja heittäjä', blocked:'Torjuttu', blockQ:'Kuka torjui?', kindLabel:'Heittotapa', stlQ:'Riisto: kuka?', onlyTov:'Pelkkä menetys', tovQ:'Kuka menetti pallon?',
+    pickHint:'Valitse pelaaja listasta.', pickHintTeam:'Valitse pelaaja tai Joukkue.',
     kinds: {layup:'Lay-up', jump:'Hyppyheitto', dunk:'Donkki', hook:'Koukku', floater:'Floater', tip:'Tip-in'},
     made:'Sisään', missed:'Ohi', cancel:'Peruuta', close:'Sulje', points: v => v + ' pistettä',
     whoShot:'Kuka heitti?', who: l => l + ': kuka?',
@@ -243,7 +261,10 @@ const L = {
     newGame:'New game', lang:'Suomeksi', undo:'↶ Undo', undone:'Undone: ', menu:'Menu', all:'All →', recent:'Events', views:'Views',
     teamFouls:'Team fouls', tfShort:'TF', bonus:'bonus',
     period: p => p,
-    acts: {ftm:'FT made', ftx:'FT missed', foul:'Foul', oreb:'Off. rebound', dreb:'Def. rebound', ast:'Assist', stl:'Steal', blk:'Block', tov:'Turnover'},
+    acts: {ftm:'FT ✓ made', ftx:'FT ✗ missed', reb:'Rebound', stl:'Steal / turnover', foul:'Foul', ast:'Assist'},
+    actSub: {reb:'off./def. inferred', stl:'stealer → loser', foul:'→ who was fouled', ast:'also after a shot'}, ftGroup:'Free throw',
+    shotQ:'Shot: result and shooter', blocked:'Blocked', blockQ:'Who blocked it?', kindLabel:'Shot type', stlQ:'Steal: who?', onlyTov:'Turnover only', tovQ:'Who lost the ball?',
+    pickHint:'Pick a player from the list.', pickHintTeam:'Pick a player or Team.',
     kinds: {layup:'Layup', jump:'Jump shot', dunk:'Dunk', hook:'Hook', floater:'Floater', tip:'Tip-in'},
     made:'Made', missed:'Missed', cancel:'Cancel', close:'Close', points: v => v + ' points',
     whoShot:'Who took the shot?', who: l => l + ': who?',
@@ -301,7 +322,7 @@ let lang = (() => { try { return localStorage.getItem(LANGKEY) || 'fi'; } catch(
 let T = L[lang];
 
 let S = load();
-let sel = null, tab = 'game', pending = null, pickCb = null, shotFilter = 'all';
+let sel = null, tab = 'game', shotFilter = 'all';
 
 function blank(){ return {v:VERSION, home:{name:T.homeDef,players:[]}, away:{name:T.awayDef,players:[]}, period:'Q1', events:[], seq:1}; }
 function load(){
@@ -333,7 +354,7 @@ function mark(s, x, y){
   if (s.made) return `<circle cx="${x}" cy="${y}" r="26" style="fill:${c};stroke:#fff;stroke-width:6"/>`;
   return `<path d="M${x-20} ${y-20}L${x+20} ${y+20}M${x+20} ${y-20}L${x-20} ${y+20}" style="fill:none;stroke:${c};stroke-width:11;stroke-linecap:round"/>`;
 }
-function courtSVG(shots, id, faint){
+function courtSVG(shots, id, faint, extra = ''){
   return `<svg ${id ? `id="${id}"` : ''} class="court" viewBox="0 0 1500 1400" role="img">
     <rect class="c-floor" width="1500" height="1400"/>
     <g class="c-lines">
@@ -347,7 +368,7 @@ function courtSVG(shots, id, faint){
       <path d="M570 1400A180 180 0 0 1 930 1400"/>
       <rect x="3" y="3" width="1494" height="1394"/>
     </g>
-    <g style="pointer-events:none;opacity:${faint ? .85 : 1}">${shots.map(s => mark(s)).join('')}</g>
+    <g style="pointer-events:none;opacity:${faint ? .85 : 1}">${shots.map(s => mark(s)).join('')}</g>${extra}
   </svg>`;
 }
 const HALF_LINES = `<rect class="c-paint" x="505" y="0" width="490" height="580"/>
@@ -365,7 +386,7 @@ function toFull(e){
   const left = leftTeam(e.period) === e.team, d = Math.min(e.y, MID - 30);
   return left ? {x: d, y: 1500 - e.x} : {x: FL - d, y: e.x};
 }
-function fullCourtSVG(shots){
+function fullCourtSVG(shots, extra = ''){
   const lt = leftTeam(S.period), rt = other(lt);
   return `<svg id="mainCourt" class="court" viewBox="0 0 ${FL} 1500" role="img">
     <rect class="c-floor" width="${FL}" height="1500"/>
@@ -378,7 +399,7 @@ function fullCourtSVG(shots){
       <circle cx="${MID}" cy="750" r="180"/>
       <rect x="3" y="3" width="${FL - 6}" height="1494"/>
     </g>
-    <g style="pointer-events:none;opacity:.85">${shots.map(s => { const p = toFull(s); return mark(s, p.x, p.y); }).join('')}</g>
+    <g style="pointer-events:none;opacity:.85">${shots.map(s => { const p = toFull(s); return mark(s, p.x, p.y); }).join('')}</g>${extra}
   </svg>`;
 }
 function fullTap(svg, ev){
@@ -397,59 +418,92 @@ function courtPoint(svg, ev){
 
 /* ---------- Sheets ---------- */
 function openSheet(html){ $('#sheet').innerHTML = html; $('#overlay').hidden = false; const f = $('#sheet').querySelector('button,input'); if (f) f.focus({preventScroll:true}); }
-function closeSheet(){ $('#overlay').hidden = true; $('#sheet').innerHTML = ''; pending = null; pickCb = null; }
+function closeSheet(){ $('#overlay').hidden = true; $('#sheet').innerHTML = ''; }
 
-function pick(title, teams, opts, cb){
-  pickCb = cb;
-  const cols = teams.map(t => {
-    const ps = S[t].players.filter(p => p.id !== opts.exclude);
-    return `<div><h3 class="tname ${t}">${esc(S[t].name)}</h3><div class="pick-grid">
-      ${ps.map(p => `<button class="pbtn ${t}" data-act="pick" data-team="${t}" data-pid="${p.id}"><b>${esc(p.num)}</b><span>${esc(p.name)}</span></button>`).join('')}
-      ${opts.includeTeam ? `<button class="pbtn ${t} teamb" data-act="pick" data-team="${t}" data-pid=""><span>${T.team}</span></button>` : ''}
-    </div></div>`;
-  }).join('');
-  openSheet(`<h2>${esc(title)}</h2>
-    <div class="pick-wrap ${teams.length > 1 ? 'two' : ''}">${cols}</div>
-    <div class="sheet-foot"><button class="btn" data-act="close">${esc(opts.skip || T.cancel)}</button></div>`);
-}
+/* ---------- Kirjausvirta ----------
+   Kysymys näytetään oikean sarakkeen yläosassa toimintonappien paikalla (sama korkeus, joten pelaajalista ei liiku),
+   ja vastaus valitaan aina pelaajalistasta. F = null: toimintonapit.
+   F.q === 'shot': {x, y, pts, kind, fb, teams, team, pid, res}; tallennetaan, kun sekä tulos että heittäjä on valittu.
+   Muuten: {title, ctx, teams, exclude, allowTeam, skip, on(team, pid), onSkip()}. */
+let F = null;
+
+function rec(ev){ const e = add(ev); toast(describe(e)); return e; }
+function ask(o){ F = Object.assign({teams:['home','away'], skip:T.cancel}, o); renderAll(); focusIn('.ask [data-act]'); }
+function focusIn(q){ const b = document.querySelector(q); if (b) b.focus({preventScroll:true}); }
 
 function startShot(x, y, teamHint){
-  pending = {x, y, pts: isThree(x, y) ? 3 : 2, kind: Math.hypot(x - 750, y - 157.5) < 140 ? 'layup' : 'jump'};
-  if (sel) { pending.team = sel.team; pending.pid = sel.pid; shotSheet(); }
-  else pick(T.whoShot, teamHint ? [teamHint] : ['home','away'], {}, (t, pid) => { pending.team = t; pending.pid = pid; shotSheet(); });
+  const pre = sel && sel.pid && (!teamHint || sel.team === teamHint) ? sel : null;
+  F = {q:'shot', x, y, pts: isThree(x, y) ? 3 : 2, kind: Math.hypot(x - 750, y - 157.5) < 140 ? 'layup' : 'jump', fb:false,
+       teams: teamHint ? [teamHint] : ['home','away'], team: pre ? pre.team : null, pid: pre ? pre.pid : null, res: null};
+  sel = null; renderAll(); focusIn('.ask [data-act="res"]');
 }
-function shotSheet(){
-  const p = pending;
-  openSheet(`<h2>${esc(pname(p.team, p.pid))}</h2>
-    <div class="seg">${[2,3].map(v => `<button class="segb ${p.pts === v ? 'on' : ''}" data-act="pts" data-v="${v}">${T.points(v)}</button>`).join('')}</div>
-    <div class="chips">${KINDS.map(k => `<button class="chip ${p.kind === k ? 'on' : ''}" data-act="kind" data-v="${k}">${T.kinds[k]}</button>`).join('')}</div>
-    <div class="chips"><button class="chip ${p.fb ? 'on' : ''}" data-act="fb" aria-pressed="${!!p.fb}">${T.fb}</button></div>
-    <div class="bigrow"><button class="big made" data-act="shot" data-v="made">${T.made}</button><button class="big miss" data-act="shot" data-v="miss">${T.missed}</button></div>
-    <div class="sheet-foot"><button class="btn" data-act="close">${T.cancel}</button></div>`);
-}
-function recordShot(made){
-  const p = pending; pending = null; sel = null;
-  const ev = add({type:'shot', team:p.team, pid:p.pid, pts:p.pts, kind:p.kind, fb:!!p.fb, made, x:p.x, y:p.y});
-  toast(describe(ev));
-  if (made) {
-    if (S[p.team].players.filter(q => q.id !== p.pid).length) {
-      pick(T.assistQ, [p.team], {exclude:p.pid, skip:T.noAssist}, (t, pid) => { add({type:'ast', team:t, pid, parent:ev.id}); closeSheet(); });
-    } else closeSheet();
-  } else {
-    pick(T.reboundQ, ['home','away'], {includeTeam:true, skip:T.noReb}, (t, pid) => {
-      const r = add({type:'reb', team:t, pid, off: t === p.team, parent:ev.id}); toast(describe(r)); closeSheet();
-    });
+function answer(t, pid){
+  if (F.q === 'shot') {
+    if (!pid) return;
+    F.team = t; F.pid = pid;
+    if (F.res) commitShot(); else { renderAll(); focusIn('.ask [data-act="res"]'); }
+    return;
   }
+  const f = F; F = null; f.on(t, pid); if (!F) renderAll();
+}
+function skip(){ const f = F; F = null; if (f && f.onSkip) f.onSkip(); else renderAll(); }
+
+function commitShot(){
+  const p = F; F = null;
+  const ev = rec({type:'shot', team:p.team, pid:p.pid, pts:p.pts, kind:p.kind, fb:p.fb, made: p.res === 'made', x:p.x, y:p.y});
+  const ctx = describe(ev);
+  if (p.res === 'made') {
+    if (S[p.team].players.some(q => q.id !== p.pid))
+      ask({title:T.assistQ, ctx, teams:[p.team], exclude:p.pid, skip:T.noAssist, on:(t, pid) => rec({type:'ast', team:t, pid, parent:ev.id})});
+  } else if (p.res === 'blk') {
+    ask({title:T.blockQ, ctx, teams:[other(p.team)], skip:T.noFd,
+         on:(t, pid) => { rec({type:'blk', team:t, pid, parent:ev.id}); askReb(ev, ctx); }, onSkip:() => askReb(ev, ctx)});
+  } else askReb(ev, ctx);
+}
+function askReb(ev, ctx){
+  ask({title:T.reboundQ, ctx, allowTeam:true, skip:T.noReb, on:(t, pid) => rec({type:'reb', team:t, pid, off: t === ev.team, parent:ev.id})});
 }
 
-function doStat(v){
-  const map = {ftm:{type:'ft',made:true}, ftx:{type:'ft',made:false}, oreb:{type:'reb',off:true}, dreb:{type:'reb',off:false},
-               ast:{type:'ast'}, stl:{type:'stl'}, blk:{type:'blk'}, tov:{type:'tov'}, foul:{type:'foul'}};
-  const run = (team, pid) => { sel = null; const e = add(Object.assign({team, pid}, map[v])); toast(describe(e));
-    if (v === 'foul' && S[other(team)].players.length) pick(T.fdQ, [other(team)], {skip:T.noFd}, (t, p2) => { add({type:'fd', team:t, pid:p2, parent:e.id}); closeSheet(); });
-    else closeSheet(); };
-  if (sel) run(sel.team, sel.pid);
-  else pick(T.who(T.acts[v]), ['home','away'], {includeTeam: ['oreb','dreb','tov','foul'].includes(v)}, run);
+function action(v){
+  const askFd = e => { if (S[other(e.team)].players.length) ask({title:T.fdQ, ctx:describe(e), teams:[other(e.team)], skip:T.noFd, on:(t, pid) => rec({type:'fd', team:t, pid, parent:e.id})}); };
+  const askTov = (teams, parent, skipLabel) => ask({title:T.tovQ, ctx: parent ? describe(parent) : '', teams, allowTeam:true, skip:skipLabel,
+    on:(t, pid) => rec(Object.assign({type:'tov', team:t, pid}, parent ? {parent:parent.id} : {}))});
+  const o = {
+    ftm: {title:T.who(T.acts.ftm), on:(t, pid) => rec({type:'ft', team:t, pid, made:true})},
+    ftx: {title:T.who(T.acts.ftx), on:(t, pid) => rec({type:'ft', team:t, pid, made:false})},
+    reb: {title:T.who(T.acts.reb), allowTeam:true, on:(t, pid) => rec({type:'reb', team:t, pid, off:rebOff(S, t)})},
+    stl: {title:T.stlQ, skip:T.onlyTov, on:(t, pid) => { const e = rec({type:'stl', team:t, pid}); askTov([other(t)], e, T.noFd); }, onSkip:() => askTov(['home','away'], null, T.cancel)},
+    foul: {title:T.who(T.acts.foul), allowTeam:true, on:(t, pid) => askFd(rec({type:'foul', team:t, pid}))},
+    ast: {title:T.who(T.acts.ast), on:(t, pid) => rec({type:'ast', team:t, pid})},
+  }[v];
+  if (sel && (sel.pid || o.allowTeam)) { const s = sel; sel = null; F = Object.assign({teams:['home','away']}, o); answer(s.team, s.pid); }
+  else { sel = null; ask(o); }
+}
+
+function askPanel(){
+  if (F.q === 'shot') {
+    const res = [['made', T.made, 'made'], ['miss', T.missed, 'miss'], ['blk', T.blocked, 'blkd']];
+    return `<section class="ask" aria-labelledby="ask-h">
+      <div class="askhead"><h2 id="ask-h">${F.pid ? esc(pname(F.team, F.pid)) : T.shotQ}</h2><button class="btn sm" data-act="skip">${T.cancel}</button></div>
+      <div class="askopts"><div class="seg" role="group">${[2,3].map(v => `<button class="segb ${F.pts === v ? 'on' : ''}" data-act="pts" data-v="${v}" aria-pressed="${F.pts === v}" aria-label="${T.points(v)}">${v}p</button>`).join('')}</div>
+        <select id="kind" aria-label="${T.kindLabel}">${KINDS.map(k => `<option value="${k}" ${F.kind === k ? 'selected' : ''}>${T.kinds[k]}</option>`).join('')}</select>
+        <button class="chip ${F.fb ? 'on' : ''}" data-act="fb" aria-pressed="${F.fb}">${T.fb}</button></div>
+      <div class="bigrow3">${res.map(([v, l, c]) => `<button class="big ${c} ${F.res === v ? 'on' : ''}" data-act="res" data-v="${v}" aria-pressed="${F.res === v}">${l}</button>`).join('')}</div></section>`;
+  }
+  return `<section class="ask" aria-labelledby="ask-h">
+    <div class="askhead"><div>${F.ctx ? `<p class="ctx">${esc(F.ctx)}</p>` : ''}<h2 id="ask-h">${esc(F.title)}</h2></div></div>
+    <p class="askhint">${F.allowTeam ? T.pickHintTeam : T.pickHint}</p>
+    <div class="bigrow3"><span></span><span></span><button class="big skip" data-act="skip">${esc(F.skip)}</button></div></section>`;
+}
+function actsPanel(){
+  return `<div class="acts"><div class="ftpair" role="group" aria-label="${T.ftGroup}">${['ftm','ftx'].map(v => `<button class="act ${v}" data-act="stat" data-v="${v}">${T.acts[v]}</button>`).join('')}</div>
+    ${ACTS.map(v => `<button class="act" data-act="stat" data-v="${v}"><span>${T.acts[v]}</span><small>${T.actSub[v]}</small></button>`).join('')}</div>`;
+}
+function panelTop(){ return F ? askPanel() : actsPanel(); }
+function tapRing(){
+  if (!F || F.q !== 'shot') return '';
+  const full = FULL_MQ.matches, p = full ? toFull({team:F.teams[0], period:S.period, x:F.x, y:F.y}) : F;
+  return `<circle class="tapring" cx="${p.x}" cy="${p.y}" r="70"/>`;
 }
 
 function setupSheet(){
@@ -497,11 +551,14 @@ function renderHeader(){
 }
 
 function rosterCol(t, st){
+  const live = F && F.teams.includes(t);
+  const isOn = pid => F ? (F.q === 'shot' && F.team === t && F.pid === pid) : !!(sel && sel.team === t && sel.pid === pid);
+  const dis = pid => F ? (!live || (pid ? pid === F.exclude : (F.q === 'shot' || !F.allowTeam))) : false;
   return `<div><h3 class="tname ${t}">${esc(S[t].name)}</h3><div class="plist">
-    ${S[t].players.map(p => { const s = st[t][p.id]; const on = sel && sel.team === t && sel.pid === p.id;
-      return `<button class="pl ${t} ${on ? 'on' : ''} ${s.pf >= 5 ? 'out' : ''}" data-act="sel" data-team="${t}" data-pid="${p.id}" aria-pressed="${on}">
+    ${S[t].players.map(p => { const s = st[t][p.id]; const on = isOn(p.id);
+      return `<button class="pl ${t} ${on ? 'on' : ''} ${s.pf >= 5 ? 'out' : ''}" data-act="sel" data-team="${t}" data-pid="${p.id}" aria-pressed="${on}" ${dis(p.id) ? 'disabled' : ''}>
         <b>${esc(p.num)}</b><span class="nm">${esc(p.name)}</span><span class="ln"><span aria-hidden="true">${T.pline(s.pts, s.pf)}</span><span class="vh">${T.plineLong(s.pts, s.pf)}</span></span></button>`; }).join('')}
-    <button class="pl ${t} teamb ${sel && sel.team === t && !sel.pid ? 'on' : ''}" data-act="sel" data-team="${t}" data-pid=""><b>${T.team}</b><span class="ln">${T.teamHelp}</span></button>
+    <button class="pl ${t} teamb ${isOn(null) ? 'on' : ''}" data-act="sel" data-team="${t}" data-pid="" ${dis(null) ? 'disabled' : ''}><b>${T.team}</b><span class="ln">${T.teamHelp}</span></button>
   </div></div>`;
 }
 
@@ -512,21 +569,24 @@ function renderGame(){
     const lt = leftTeam(S.period);
     $('#view').innerHTML = `<div class="game full">
       <div class="courtcol"><div class="courthead"><p class="hint">${sel ? T.hintSel(esc(pname(sel.team, sel.pid))) : T.hintFull}</p><button class="btn sm" data-act="swap">${T.swap}</button></div>
-      ${fullCourtSVG(S.events.filter(e => e.type === 'shot' && e.period === S.period))}${recentCard(3)}</div>
-      <div class="side-panel"><div class="acts">${ACTS.map(v => `<button class="act" data-act="stat" data-v="${v}">${T.acts[v]}</button>`).join('')}</div>
+      ${fullCourtSVG(S.events.filter(e => e.type === 'shot' && e.period === S.period), tapRing())}${recentCard(3)}</div>
+      <div class="side-panel">${panelTop()}
         <div class="rosters">${rosterCol(lt, st)}${rosterCol(other(lt), st)}</div></div></div>`;
     $('#mainCourt').addEventListener('click', ev => fullTap(ev.currentTarget, ev));
+    bindKind();
     return;
   }
   const hint = sel ? T.hintSel(esc(pname(sel.team, sel.pid))) : T.hint;
   $('#view').innerHTML = `<div class="game">
-    <div class="courtcol"><p class="hint">${hint}</p>${courtSVG(S.events.filter(e => e.type === 'shot' && e.period === S.period), 'mainCourt', true)}</div>
-    <div>
-      <div class="acts">${ACTS.map(v => `<button class="act" data-act="stat" data-v="${v}">${T.acts[v]}</button>`).join('')}</div>
+    <div class="courtcol"><p class="hint">${hint}</p>${courtSVG(S.events.filter(e => e.type === 'shot' && e.period === S.period), 'mainCourt', true, tapRing())}</div>
+    <div class="side-panel">
+      ${panelTop()}
       <div class="rosters">${rosterCol('home', st)}${rosterCol('away', st)}</div>
     </div>${recentCard(5)}</div>`;
   $('#mainCourt').addEventListener('click', ev => { const p = courtPoint(ev.currentTarget, ev); startShot(p.x, p.y); });
+  bindKind();
 }
+function bindKind(){ const k = $('#kind'); if (k) k.onchange = e => { F.kind = e.target.value; }; }
 
 function renderBox(){
   const st = stats(S), adv = advanced(S);
@@ -591,16 +651,15 @@ function renderAll(){
 const H = {
   tab: d => { tab = d.v; renderAll(); window.scrollTo(0, 0); },
   lang: () => { lang = lang === 'fi' ? 'en' : 'fi'; T = L[lang]; try { localStorage.setItem(LANGKEY, lang); } catch(e){} closeSheet(); renderAll(); },
-  sel: d => { const pid = d.pid || null; sel = (sel && sel.team === d.team && sel.pid === pid) ? null : {team: d.team, pid}; renderAll(); },
-  stat: d => doStat(d.v),
-  undo: () => { const e = S.events[S.events.length - 1]; if (!e) return; const txt = describe(e); removeEv(e.id); toast(T.undone + txt); },
+  sel: d => { const pid = d.pid || null; if (F) return answer(d.team, pid); sel = (sel && sel.team === d.team && sel.pid === pid) ? null : {team: d.team, pid}; renderAll(); },
+  stat: d => action(d.v),
+  skip: () => skip(),
+  res: d => { F.res = d.v; if (F.pid) commitShot(); else { renderAll(); focusIn('.side-panel .pl:not(:disabled)'); } },
+  undo: () => { F = null; const e = S.events[S.events.length - 1]; if (!e) return; const txt = describe(e); removeEv(e.id); toast(T.undone + txt); },
   close: () => closeSheet(),
-  pick: d => { const cb = pickCb; pickCb = null; if (cb) cb(d.team, d.pid || null); },
-  pts: d => { pending.pts = +d.v; shotSheet(); },
-  kind: d => { pending.kind = d.v; shotSheet(); },
-  fb: () => { pending.fb = !pending.fb; shotSheet(); },
-  shot: d => recordShot(d.v === 'made'),
-  del: d => removeEv(+d.id),
+  pts: d => { F.pts = +d.v; renderAll(); },
+  fb: () => { F.fb = !F.fb; renderAll(); },
+  del: d => { F = null; removeEv(+d.id); },
   swap: () => { S.homeLeft = !(S.homeLeft !== false); save(); renderAll(); },
   menu: () => openSheet(`<h2>${T.menu}</h2><div class="menu">
     <button class="btn" data-act="newgame">${T.newGame}</button><button class="btn" data-act="lang" lang="${lang === 'fi' ? 'en' : 'fi'}">${T.lang}</button></div>
@@ -614,7 +673,9 @@ document.addEventListener('click', e => {
   const f = H[b.dataset.act]; if (f) f(b.dataset, b);
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !$('#overlay').hidden && $('#sheet [data-act="close"]')) closeSheet();
+  if (e.key !== 'Escape') return;
+  if (!$('#overlay').hidden) { if ($('#sheet [data-act="close"]')) closeSheet(); }
+  else if (F) { F = null; renderAll(); }
 });
 
 FULL_MQ.addEventListener('change', () => { if (tab === 'game') renderAll(); });
