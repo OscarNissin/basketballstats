@@ -202,6 +202,12 @@ test('insertBefore: unohtunut vaihto ennen tilastoa, jolloin +/- ja vaihtoon tul
   assert.throws(() => insertBefore(g, 99, { type: 'sub', team: 'home', pid: null }));
 });
 
+test('isThree: heitto omalta puoliskolta (syvyys yli 1400 cm) on aina kolmonen', () => {
+  assert.equal(isThree(750, 1401), true);
+  assert.equal(isThree(750, 2700), true);
+  assert.equal(inPaint(750, 2000), false);
+});
+
 test('periodScores: jaksot viimeiseen käytettyyn asti, pisteet heitoista ja vapaaheitoista', () => {
   const g = game([shot('home', 'h1', 3, true), shot('away', 'a1', 2, true), { type: 'ft', team: 'home', pid: 'h1', made: true }, shot('away', 'a1', 2, false)], 'Q1');
   g.events[1].period = 'Q3';
