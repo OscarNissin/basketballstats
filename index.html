@@ -264,13 +264,17 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate, rebOff, queue, insertChild, resolve, setResult, lineups, plusMinus, insertBefore, periodScores } from './src/core/game.js';
+import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate, rebOff, queue, insertChild, resolve, setResult, lineups, plusMinus, insertBefore, periodScores, checkGame, gameFile, readGameFile, LIMITS } from './src/core/game.js';
 const KEY = 'bbstats-v1', LANGKEY = 'bbstats-lang';
 const ACTS = ['reb','stl','foul','ast'];
 
 const L = {
   fi: {
     tabs: {game:'Ottelu', box:'Tilastot', shots:'Heittokartta', log:'Tapahtumat'},
+    saveFile:'Tallenna ottelu tiedostoksi', openFile:'Avaa ottelu tiedostosta', gameBase:'ottelu', opened:'Ottelu avattu',
+    fileNote:'Ottelu tallentuu tälle laitteelle automaattisesti. Tiedostona sen voi säilyttää pysyvästi ja avata myöhemmin tai toisella laitteella.',
+    replaceQ: (h, a) => `Korvataanko tällä laitteella oleva ottelu tiedoston ottelulla (${h} – ${a})?`,
+    fileErr:{format:'Tiedosto ei ole ottelutiedosto.', size:'Tiedosto on liian suuri.', newer:'Tiedosto on tehty uudemmalla versiolla: päivitä sivu ja yritä uudelleen.', invalid:'Tiedostossa on virheellisiä tietoja, joten sitä ei avattu.'},
     newGame:'Uusi ottelu', lang:'In English', undo:'↶ Kumoa', undone:'Kumottu: ', menu:'Valikko', all:'Kaikki →', recent:'Tapahtumat', views:'Näkymät',
     teamFouls:'Joukkuevirheet', tfShort:'JV', bonus:'raja täynnä',
     period: p => p[0] === 'Q' ? p[1] + '. jakso' : p[2] + '. jatkoaika',
@@ -322,6 +326,10 @@ const L = {
   },
   en: {
     tabs: {game:'Game', box:'Box score', shots:'Shot chart', log:'Log'},
+    saveFile:'Save game to a file', openFile:'Open game from a file', gameBase:'game', opened:'Game opened',
+    fileNote:'The game is saved on this device automatically. As a file you can keep it permanently and open it later or on another device.',
+    replaceQ: (h, a) => `Replace the game on this device with the game in the file (${h} – ${a})?`,
+    fileErr:{format:'This is not a game file.', size:'The file is too large.', newer:'The file was made with a newer version: reload the page and try again.', invalid:'The file contains invalid data, so it was not opened.'},
     newGame:'New game', lang:'Suomeksi', undo:'↶ Undo', undone:'Undone: ', menu:'Menu', all:'All →', recent:'Events', views:'Views',
     teamFouls:'Team fouls', tfShort:'TF', bonus:'bonus',
     period: p => p,
@@ -383,13 +391,12 @@ const L = {
     const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
     if ((d.lang === 'fi' || d.lang === 'en') && !localStorage.getItem(LANGKEY)) localStorage.setItem(LANGKEY, d.lang);
     if (typeof d.game !== 'string') return;
-    const g = JSON.parse(d.game);
-    if (!g || !g.home || !g.away || !Array.isArray(g.events)) throw new Error('virheellinen ottelu');
+    const g = checkGame(JSON.parse(d.game));
     const cur = localStorage.getItem(KEY);
     const curEvents = cur ? (JSON.parse(cur).events || []).length : 0;
     if (cur === d.game) return;
     if (curEvents && !confirm('Vanhasta osoitteesta siirretään tallennettu ottelu (' + g.home.name + ' – ' + g.away.name + '). Korvataanko tällä laitteella oleva ottelu?\n\nMove the saved game from the old address and replace the game on this device?')) return;
-    localStorage.setItem(KEY, d.game);
+    localStorage.setItem(KEY, JSON.stringify(g));
   } catch (e) {
     alert('Tallennetun ottelun siirto vanhasta osoitteesta epäonnistui / Moving the saved game failed: ' + e.message);
   }
@@ -731,15 +738,26 @@ function csvText(){
   return lines.map(r => r.map(v => { v = String(v); return v.includes(sep) || /["\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(sep)).join('\r\n');
 }
 // Excel avaa UTF-8:n oikein vain BOM-merkin kanssa; erotin kielen mukaan (suomalainen Excel käyttää puolipistettä).
-function csvFile(){
+function fileName(base, ext){
   const day = S.started ? S.started.slice(0, 10) : new Date().toISOString().slice(0, 10);
-  const slug = (T.fileBase + '-' + S.home.name + '-' + S.away.name + '-' + day).toLowerCase().replace(/[^a-z0-9åäö]+/g, '-').replace(/^-|-$/g, '');
-  return new File(['\ufeff' + csvText()], slug + '.csv', {type:'text/csv;charset=utf-8'});
+  return (base + '-' + S.home.name + '-' + S.away.name + '-' + day).toLowerCase().replace(/[^a-z0-9åäö]+/g, '-').replace(/^-|-$/g, '') + '.' + ext;
 }
-function downloadCsv(){
-  const f = csvFile(), url = URL.createObjectURL(f), a = document.createElement('a');
+const csvFile = () => new File(['\ufeff' + csvText()], fileName(T.fileBase, 'csv'), {type:'text/csv;charset=utf-8'});
+function download(f){
+  const url = URL.createObjectURL(f), a = document.createElement('a');
   a.href = url; a.download = f.name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function openGameFile(file){
+  const fail = code => { toast(T.fileErr[code] || T.fileErr.invalid); };
+  if (file.size > LIMITS.bytes) return fail('size');
+  file.text().then(text => {
+    let g;
+    try { g = readGameFile(text); } catch (e) { return fail(e.message); }
+    if (S.events.length && !confirm(T.replaceQ(g.home.name, g.away.name))) return;
+    S = g; F = null; sel = null; benchQ = []; fillSkip = null; tab = 'game';
+    save(); closeSheet(); renderAll(); toast(T.opened);
+  }, () => fail('format'));
 }
 function shareCsv(){
   const f = csvFile();
@@ -899,12 +917,17 @@ const H = {
   del: d => { F = null; removeEv(+d.id); },
   swap: () => { S.homeLeft = !(S.homeLeft !== false); save(); renderAll(); },
   menu: () => openSheet(`<h2>${T.menu}</h2><div class="menu">
-    <button class="btn" data-act="newgame">${T.newGame}</button><button class="btn" data-act="lang" lang="${lang === 'fi' ? 'en' : 'fi'}">${T.lang}</button></div>
+    <button class="btn" data-act="newgame">${T.newGame}</button>
+    <button class="btn" data-act="savefile">${T.saveFile}</button><button class="btn" data-act="openfile">${T.openFile}</button>
+    <p class="note">${T.fileNote}</p>
+    <button class="btn" data-act="lang" lang="${lang === 'fi' ? 'en' : 'fi'}">${T.lang}</button></div>
     <div class="sheet-foot"><button class="btn" data-act="close">${T.close}</button></div>`),
   newgame: () => setupSheet(),
   setupSave: () => setupSave(),
   print: () => window.print(),
-  csv: () => downloadCsv(),
+  csv: () => download(csvFile()),
+  savefile: () => { download(new File([gameFile(S)], fileName(T.gameBase, 'json'), {type:'application/json'})); closeSheet(); },
+  openfile: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = () => { if (i.files[0]) openGameFile(i.files[0]); }; i.click(); },
   share: () => shareCsv(),
 };
 document.addEventListener('click', e => {

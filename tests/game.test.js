@@ -1,7 +1,7 @@
 // Laskennan testit (node --test). Vain synteettistä dataa.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other, queue, lineups, plusMinus, rebOff, insertChild, resolve, setResult, insertBefore, periodScores } from '../src/core/game.js';
+import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other, queue, lineups, plusMinus, rebOff, insertChild, resolve, setResult, insertBefore, periodScores, gameFile, readGameFile, checkGame } from '../src/core/game.js';
 
 /** Ottelu, jossa tapahtumat annetaan ilman id:tä ja jaksoa (oletus Q1). */
 function game(events, period = 'Q1') {
@@ -207,4 +207,34 @@ test('periodScores: jaksot viimeiseen käytettyyn asti, pisteet heitoista ja vap
   g.events[1].period = 'Q3';
   assert.deepEqual(periodScores(g), [{ period: 'Q1', home: 4, away: 0 }, { period: 'Q2', home: 0, away: 0 }, { period: 'Q3', home: 0, away: 2 }]);
   assert.deepEqual(periodScores(game([], 'Q2')).map(r => r.period), ['Q1', 'Q2']);
+});
+
+test('ottelutiedosto: tallennus ja avaus palauttavat saman ottelun', () => {
+  const g = game([shot('home', 'h1', 3, true, { x: 100, y: 200 }), { type: 'lineup', team: 'away', pid: null, pids: ['a1'] }]);
+  g.started = '2026-12-22T16:00:00.000Z';
+  const back = readGameFile(gameFile(g));
+  assert.deepEqual(back.events, g.events);
+  assert.equal(back.started, g.started);
+  assert.equal(back.seq, 3);
+  assert.deepEqual(stats(back), stats(g));
+});
+
+test('ottelutiedosto: virheelliset tiedostot hylätään koodilla', () => {
+  const code = /** @param {string} t */ t => { try { readGameFile(t); return 'ok'; } catch (e) { return e.message; } };
+  assert.equal(code('ei json'), 'format');
+  assert.equal(code(JSON.stringify({ format: 'muu', v: 2, game: {} })), 'format');
+  assert.equal(code(JSON.stringify({ format: 'bbstats-ottelu', v: 99, game: game([]) })), 'newer');
+  const evil = game([shot('home', 'h1', 2, true, { x: '"/><script>', y: 1 })]);
+  assert.equal(code(gameFile(evil)), 'invalid');
+  assert.equal(code(gameFile(game([{ type: 'poisto', team: 'home' }]))), 'invalid');
+  assert.equal(code('x'.repeat(5000001)), 'size');
+});
+
+test('checkGame: korjaa laskurin ja jakson, poistaa virheellisen päivämäärän', () => {
+  const g = /** @type {any} */ (game([shot('home', 'h1', 2, true)]));
+  g.seq = 1; g.period = 'Q9'; g.started = 'eilen';
+  checkGame(g);
+  assert.equal(g.seq, 2);
+  assert.equal(g.period, 'Q1');
+  assert.equal('started' in g, false);
 });
