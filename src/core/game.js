@@ -153,6 +153,29 @@ export function migrate(g) {
 export const queue = g => g.events.filter(e => e.open?.length);
 
 /**
+ * Täydennyksen tapahtuma (esim. myöhemmin kirjattu levypallo) lisätään heti emotapahtumansa ja sen aiempien liitosten perään, jolloin
+ * jakso ja järjestys vastaavat ottelun kulkua (toisen mahdollisuuden pisteet ja pisteet menetyksistä lasketaan järjestyksestä).
+ * @param {Game} g @param {number} parentId @param {Omit<GameEvent, 'id' | 'period' | 'parent'>} ev @returns {GameEvent}
+ */
+export function insertChild(g, parentId, ev) {
+  const parent = g.events.find(e => e.id === parentId);
+  if (!parent) throw new Error('emotapahtumaa ei löydy: ' + parentId);
+  const child = /** @type {GameEvent} */ ({ ...ev, id: g.seq++, period: parent.period, parent: parentId });
+  let at = g.events.indexOf(parent) + 1;
+  while (at < g.events.length && g.events[at].parent === parentId) at++;
+  g.events.splice(at, 0, child);
+  return child;
+}
+
+/** Merkitsee aukon käsitellyksi (täytetty tai todettu, ettei tietoa ole). @param {Game} g @param {number} id @param {OpenItem} item */
+export function resolve(g, id, item) {
+  const e = g.events.find(x => x.id === id);
+  if (!e?.open) return;
+  e.open = e.open.filter(k => k !== item);
+  if (!e.open.length) delete e.open;
+}
+
+/**
  * Kentällä olevat pelaajat jokaisen tapahtuman kohdalla: aloittajat (lineup korvaa joukkueen kokoonpanon) ja vaihdot. Ulos vaihdettu,
  * joka ei ollut kentällä, ohitetaan, eikä samaa pelaajaa lisätä kahdesti: virheellinen kirjaus ei kaada laskentaa. Määrää ei rajata
  * viiteen, koska väärin kirjatun vaihdon korjaus näkyy käyttöliittymässä.
