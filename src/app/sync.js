@@ -10,7 +10,10 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 /**
  * token = jakoavain, slot = laitteen numero (id-lohko), conf = vahvistettu ottelu, since = viimeisin haettu muutosnumero,
  * pending = lähettämättömät tai vahvistamattomat omat muutokset, next = seuraavan oman muutoksen numero (cid = slot.next).
- * @typedef {{token: string, slot: number, conf: Game, since: number, pending: {cid: string, op: Op}[], next: number}} Shared
+ * role = tämän laitteen rooli: pääkirjaaja ei kysy avustajille siirrettyjä jatkokysymyksiä, avustaja kysyy ne heti;
+ * take = avustajan täydentämät siirretyt kohdat (null = kaikki siirretyt).
+ * @typedef {{token: string, slot: number, conf: Game, since: number, pending: {cid: string, op: Op}[], next: number,
+ *   role?: 'main' | 'helper', take?: import('../core/game.js').OpenItem[] | null}} Shared
  */
 /** @typedef {{state: 'ok' | 'offline' | 'error', code?: string}} Status */
 
@@ -45,6 +48,13 @@ export const shared = () => !!st;
 export const token = () => st?.token ?? null;
 export const pendingCount = () => st ? st.pending.length : 0;
 export const getStatus = () => status;
+/** Laitteen rooli; jakamisen aloittaja on oletuksena pääkirjaaja, liittyneet avustajia. */
+export const role = () => st ? st.role ?? (st.slot === 0 ? 'main' : 'helper') : null;
+export const take = () => st?.take ?? null;
+/** @param {'main' | 'helper'} r */
+export function setRole(r) { if (st) { st.role = r; save(); } }
+/** @param {import('../core/game.js').OpenItem[] | null} items */
+export function setTake(items) { if (st) { st.take = items; save(); } }
 
 /** Näkyvä ottelu: vahvistettu tila ja omat vahvistamattomat muutokset. @returns {Game} */
 function view() {

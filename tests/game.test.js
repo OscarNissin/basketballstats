@@ -268,6 +268,10 @@ test('checkOp: toiselta laitteelta tuleva muutos tarkistetaan ennen soveltamista
   assert.equal(checkOp(g, { op: 'meta', patch: { period: 'Q3', homeLeft: false } }), true);
   assert.equal(checkOp(g, { op: 'meta', patch: { period: 'Q9' } }), false);
   assert.equal(checkOp(g, { op: 'meta', patch: { home: { name: 'x', players: [] } } }), false);
+  assert.equal(checkOp(g, { op: 'meta', patch: { delegate: ['reb', 'fd'] } }), true);
+  assert.equal(checkOp(g, { op: 'meta', patch: { delegate: ['pid'] } }), false);
+  assert.equal(checkOp(g, { op: 'meta', patch: { delegate: ['reb', 'reb'] } }), false);
+  assert.equal(checkOp(g, { op: 'meta', patch: { delegate: 'reb' } }), false);
   assert.equal(checkOp(g, { op: 'drop' }), false);
   assert.equal(checkOp(g, null), false);
 });
@@ -303,6 +307,7 @@ test('ottelutiedosto: virheelliset tiedostot hylätään koodilla', () => {
   const evil = game([shot('home', 'h1', 2, true, { x: '"/><script>', y: 1 })]);
   assert.equal(code(gameFile(evil)), 'invalid');
   assert.equal(code(gameFile(game([{ type: 'poisto', team: 'home' }]))), 'invalid');
+  assert.equal(code(gameFile({ ...game([]), delegate: ['<b>'] })), 'invalid');
   assert.equal(code('x'.repeat(5000001)), 'size');
 });
 

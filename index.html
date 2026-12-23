@@ -253,6 +253,11 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 .sharelink input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
 .sharelink .btn{justify-self:start}
 .syncerr{color:var(--warn);font-weight:600}
+.roles{border:0;margin:16px 0 0;padding:0;display:grid;gap:8px}
+.roles legend{font-weight:700;font-size:16px;margin-bottom:8px;padding:0}
+.roles .note{margin:0}
+.chk{display:flex;align-items:center;gap:10px;min-height:40px;font-size:16px}
+.chk input{width:22px;height:22px;margin:0}
 .menu .btn{min-height:48px;text-align:left}
 .c-label{fill:var(--maple-line);opacity:.55;font:700 80px "Barlow Condensed","Arial Narrow",sans-serif}
 .log .per{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;width:2.6em;flex:none}
@@ -277,7 +282,7 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 
 <script src="qrcode.js"></script>
 <script type="module">
-import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate, rebOff, queue, applyOp, childOp, beforeOp, resultOps, lineups, plusMinus, periodScores, checkGame, gameFile, readGameFile, LIMITS, ID_BLOCK } from './src/core/game.js';
+import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate, rebOff, queue, applyOp, childOp, beforeOp, resultOps, lineups, plusMinus, periodScores, checkGame, gameFile, readGameFile, LIMITS, ID_BLOCK, DELEGABLE } from './src/core/game.js';
 import * as sync from './src/app/sync.js';
 const KEY = 'bbstats-v1', LANGKEY = 'bbstats-lang';
 const ACTS = ['reb','stl','foul','ast'];
@@ -296,6 +301,11 @@ const L = {
     stopPendingQ: n => `${n} muutosta on vielä lähettämättä. Lopetetaanko jakaminen silti?`,
     joinQ:'Liitytäänkö jaettuun otteluun? Tällä laitteella oleva ottelu korvataan. Tallenna se ensin tiedostoksi, jos haluat säilyttää sen.',
     joined:'Liitytty jaettuun otteluun', shareStopped:'Jakaminen lopetettu tällä laitteella',
+    roleLegend:'Tämän laitteen rooli', roles:{main:'Pääkirjaaja', helper:'Avustaja'},
+    delegLegend:'Siirrä avustajalle', delegHint:'Valittuja jatkokysymyksiä ei kysytä pääkirjaajalla: ne avautuvat avustajalaitteella heti.',
+    takeLegend:'Tämä laite täydentää', takeHint:'Siirretyt kysymykset avautuvat tällä laitteella automaattisesti. Jos avustajia on useampi, jaa kohdat niin, ettei sama kohta ole kahdella laitteella.',
+    takeNone:'Pääkirjaaja ei ole siirtänyt kysymyksiä avustajille.',
+    units:{ast:'Syötöt', reb:'Levypallot', blk:'Torjunnat', tov:'Menetykset (riiston jälkeen)', fd:'Virheen kohteet'},
     sync:{ok:'Jaettu', wait: n => `Lähettää (${n})`, offline: n => `Ei yhteyttä${n ? ' (' + n + ')' : ''}`, error:'Jakovirhe'},
     syncErr:{network:'Ei yhteyttä palvelimeen. Muutokset lähtevät, kun yhteys palaa.', err_not_found:'Jaettua ottelua ei löydy: se on poistettu tai linkki on väärä.',
       err_rate_limit:'Liian monta jakoa lyhyessä ajassa. Yritä myöhemmin uudelleen.', err_game_full:'Jaettu ottelu on täynnä (20 000 muutosta). Lopeta jakaminen ja jatka tällä laitteella.',
@@ -363,6 +373,11 @@ const L = {
     stopPendingQ: n => `${n} changes have not been sent yet. Stop sharing anyway?`,
     joinQ:'Join the shared game? The game on this device is replaced. Save it to a file first if you want to keep it.',
     joined:'Joined the shared game', shareStopped:'Sharing stopped on this device',
+    roleLegend:'Role of this device', roles:{main:'Main recorder', helper:'Helper'},
+    delegLegend:'Hand over to helpers', delegHint:'The selected follow-up questions are not asked on the main recorder: they open on a helper device right away.',
+    takeLegend:'This device completes', takeHint:'Handed-over questions open on this device automatically. With several helpers, split the items so that no item is on two devices.',
+    takeNone:'The main recorder has not handed over any questions.',
+    units:{ast:'Assists', reb:'Rebounds', blk:'Blocks', tov:'Turnovers (after a steal)', fd:'Who was fouled'},
     sync:{ok:'Shared', wait: n => `Sending (${n})`, offline: n => `Offline${n ? ' (' + n + ')' : ''}`, error:'Sharing error'},
     syncErr:{network:'No connection to the server. Changes are sent when the connection returns.', err_not_found:'The shared game was not found: it has been deleted or the link is wrong.',
       err_rate_limit:'Too many shared games in a short time. Try again later.', err_game_full:'The shared game is full (20,000 changes). Stop sharing and continue on this device.',
@@ -567,7 +582,12 @@ function rec(ev){
     benchQ.push({team:e.team, pid:e.pid, id:e.id});
   return e;
 }
-function ask(o){ F = Object.assign({teams:['home','away'], skip:T.cancel}, o); renderAll(); focusIn('.ask [data-act]'); }
+// Jaetussa ottelussa pääkirjaaja ei kysy avustajille siirrettyä jatkokysymystä (o.item): se jää aukoksi kuten Myöhemmin-napilla.
+const delegated = k => sync.role() === 'main' && (S.delegate || []).includes(k);
+function ask(o){
+  if (o.item && delegated(o.item)) { o.later(); return; }
+  F = Object.assign({teams:['home','away'], skip:T.cancel}, o); renderAll(); focusIn('.ask [data-act]');
+}
 function focusIn(q){ const b = document.querySelector(q); if (b) b.focus({preventScroll:true}); }
 function openItem(e, k){ commit({op:'open', id:e.id, item:k}); }
 
@@ -635,19 +655,19 @@ function commitShot(){
   const ctx = describe(ev);
   if (p.res === 'made') {
     if (S[p.team].players.some(q => q.id !== p.pid))
-      ask({title:T.assistQ, ctx, teams:[p.team], exclude:p.pid, skip:T.noAssist, on:(t, pid) => rec({type:'ast', team:t, pid, parent:ev.id}), later:() => openItem(ev, 'ast')});
+      ask({item:'ast', title:T.assistQ, ctx, teams:[p.team], exclude:p.pid, skip:T.noAssist, on:(t, pid) => rec({type:'ast', team:t, pid, parent:ev.id}), later:() => openItem(ev, 'ast')});
   } else if (p.res === 'blk') {
-    ask({title:T.blockQ, ctx, teams:[other(p.team)], skip:T.noFd,
+    ask({item:'blk', title:T.blockQ, ctx, teams:[other(p.team)], skip:T.noFd,
          on:(t, pid) => { rec({type:'blk', team:t, pid, parent:ev.id}); askReb(ev, ctx); }, onSkip:() => askReb(ev, ctx), later:() => { openItem(ev, 'blk'); askReb(ev, ctx); }});
   } else askReb(ev, ctx);
 }
 function askReb(ev, ctx){
-  ask({title:T.reboundQ, ctx, allowTeam:true, skip:T.noReb, on:(t, pid) => rec({type:'reb', team:t, pid, off: t === ev.team, parent:ev.id}), later:() => openItem(ev, 'reb')});
+  ask({item:'reb', title:T.reboundQ, ctx, allowTeam:true, skip:T.noReb, on:(t, pid) => rec({type:'reb', team:t, pid, off: t === ev.team, parent:ev.id}), later:() => openItem(ev, 'reb')});
 }
 
 function action(v){
-  const askFd = e => { if (S[other(e.team)].players.length) ask({title:T.fdQ, ctx:describe(e), teams:[other(e.team)], skip:T.noFd, on:(t, pid) => rec({type:'fd', team:t, pid, parent:e.id}), later:() => openItem(e, 'fd')}); };
-  const askTov = (teams, parent, skipLabel) => ask({title:T.tovQ, ctx: parent ? describe(parent) : '', teams, allowTeam:true, skip:skipLabel,
+  const askFd = e => { if (S[other(e.team)].players.length) ask({item:'fd', title:T.fdQ, ctx:describe(e), teams:[other(e.team)], skip:T.noFd, on:(t, pid) => rec({type:'fd', team:t, pid, parent:e.id}), later:() => openItem(e, 'fd')}); };
+  const askTov = (teams, parent, skipLabel) => ask({item: parent ? 'tov' : undefined, title:T.tovQ, ctx: parent ? describe(parent) : '', teams, allowTeam:true, skip:skipLabel,
     on:(t, pid) => rec(Object.assign({type:'tov', team:t, pid}, parent ? {parent:parent.id} : {})), later: parent ? () => openItem(parent, 'tov') : undefined});
   const o = {
     ftm: {title:T.who(T.acts.ftm), on:(t, pid) => rec({type:'ft', team:t, pid, made:true})},
@@ -662,20 +682,34 @@ function action(v){
 }
 
 /* Täydennys: vanhin aukko ensin. "Ohita nyt" jättää aukon jonoon (vain tällä kierroksella ohi), "Ei" toteaa, ettei tietoa ole. */
-const openCount = () => queue(S).reduce((n, e) => n + (e.open || []).length, 0);
+// Pääkirjaajan jonossa ei näytetä avustajille siirrettyjä kohtia.
+const openItems = skipSet => queue(S).flatMap(e => (e.open || []).filter(k => !delegated(k) && !skipSet?.has(e.id + ':' + k)).map(k => ({e, k})));
+const openCount = () => openItems().length;
 function startFill(){ fillSkip = new Set(); sel = null; fillNext(); }
-function fillNext(){
-  const items = [];
-  for (const e of queue(S)) for (const k of e.open || []) if (!fillSkip.has(e.id + ':' + k)) items.push({e, k});
-  if (!items.length) { F = null; fillSkip = null; if (!openCount()) toast(T.allFilled); renderAll(); return; }
-  const {e, k} = items[0];
+// Täydennyskysymys aukolle k; next jatkaa seuraavaan, skipSet pitää "Ohita nyt" -kohdat.
+function fillQ(e, k, n, skipSet, next){
   const q = {pid:{title:T.whoShot, teams:[e.team]}, ast:{title:T.assistQ, teams:[e.team], exclude:e.pid},
              reb:{title:T.reboundQ, allowTeam:true}, blk:{title:T.blockQ, teams:[other(e.team)]},
              tov:{title:T.tovQ, teams:[other(e.team)], allowTeam:true}, fd:{title:T.fdQ, teams:[other(e.team)]}}[k];
-  ask(Object.assign(q, {fill:true, ev:e, ctx:T.fillCtx(items.length, T.period(e.period), describe(e)), skip: k === 'pid' ? T.noFd : T.none,
-    on:(t, pid) => { fillAnswer(e, k, t, pid); fillNext(); },
-    onSkip:() => { commit({op:'resolve', id:e.id, item:k}); fillNext(); },
-    later:() => { fillSkip.add(e.id + ':' + k); fillNext(); }}));
+  return Object.assign({teams:['home','away']}, q, {fill:true, ev:e, k, ctx:T.fillCtx(n, T.period(e.period), describe(e)), skip: k === 'pid' ? T.noFd : T.none,
+    on:(t, pid) => { fillAnswer(e, k, t, pid); next(); },
+    onSkip:() => { commit({op:'resolve', id:e.id, item:k}); next(); },
+    later:() => { skipSet.add(e.id + ':' + k); next(); }});
+}
+function fillNext(){
+  const items = openItems(fillSkip);
+  if (!items.length) { F = null; fillSkip = null; if (!openCount()) toast(T.allFilled); renderAll(); return; }
+  ask(fillQ(items[0].e, items[0].k, items.length, fillSkip, fillNext));
+}
+// Avustajalaite: siirretyt aukot kysytään heti, kun laite on vapaana (vanhin ensin).
+const takeSkip = new Set();
+// Kysymyksen sulkeminen: automaattisesti avautuvat (penkiltä kirjattu, avustajan siirretty aukko) eivät avaudu heti uudelleen.
+function dismiss(){ if (F?.bench) benchQ.shift(); else if (F?.fill && !fillSkip) takeSkip.add(F.ev.id + ':' + F.k); F = null; }
+function takeNext(){
+  if (sync.role() !== 'helper') return null;
+  const mine = sync.take() ?? S.delegate ?? [];
+  const items = queue(S).flatMap(e => (e.open || []).filter(k => mine.includes(k) && (S.delegate || []).includes(k) && !takeSkip.has(e.id + ':' + k)).map(k => ({e, k})));
+  return items.length ? fillQ(items[0].e, items[0].k, items.length, takeSkip, () => {}) : null;
 }
 function fillAnswer(e, k, t, pid){
   const resolved = {op:'resolve', id:e.id, item:k};
@@ -833,9 +867,19 @@ function shareSheet(){
       <div class="sharelink"><label for="shareLink">${T.linkLabel}</label><input id="shareLink" readonly value="${esc(link)}">
         <button class="btn" data-act="copylink">${T.copyLink}</button><p class="note">${T.shareLinkNote}</p>
         ${s.state !== 'ok' ? `<p class="note syncerr">⚠ ${esc(syncErrText(s.code))}</p>` : ''}</div></div>
+    ${rolesHtml()}
     <p class="note">${T.sharePrivacy} ${T.stopNote}</p>
     <div class="sheet-foot"><button class="btn" data-act="sharestop">${T.shareStop}</button><button class="btn primary" data-act="close">${T.close}</button></div>`);
 }
+function rolesHtml(){
+  const r = sync.role(), deleg = S.delegate || [], mine = sync.take() ?? deleg;
+  const box = (act, k, on) => `<label class="chk"><input type="checkbox" data-act="${act}" value="${k}" ${on ? 'checked' : ''}> ${T.units[k]}</label>`;
+  return `<fieldset class="roles"><legend>${T.roleLegend}</legend>
+      <div class="seg" role="group">${['main','helper'].map(v => `<button class="segb ${r === v ? 'on' : ''}" data-act="role" data-v="${v}" aria-pressed="${r === v}">${T.roles[v]}</button>`).join('')}</div></fieldset>
+    ${r === 'main' ? `<fieldset class="roles"><legend>${T.delegLegend}</legend><p class="note">${T.delegHint}</p>${DELEGABLE.map(k => box('deleg', k, deleg.includes(k))).join('')}</fieldset>`
+      : `<fieldset class="roles"><legend>${T.takeLegend}</legend><p class="note">${deleg.length ? T.takeHint : T.takeNone}</p>${deleg.map(k => box('take', k, mine.includes(k))).join('')}</fieldset>`}`;
+}
+const checked = act => [...document.querySelectorAll(`#sheet input[data-act="${act}"]:checked`)].map(i => i.value);
 function startSharing(b){
   b.disabled = true;
   sync.share(S).then(() => { shareSheet(); updateTools(); }, e => { b.disabled = false; toast(syncErrText(e.message)); });
@@ -861,7 +905,7 @@ async function syncTick(){
   const g = await sync.tick();
   if (!g) { updateTools(); return; }
   S = g; save();
-  if (F && F.ev) { F.ev = S.events.find(e => e.id === F.ev.id); if (!F.ev) F = null; }
+  if (F && F.ev) { F.ev = S.events.find(e => e.id === F.ev.id); if (!F.ev || (F.fill && !F.ev.open?.includes(F.k))) F = null; }
   renderAll();
 }
 setInterval(() => { if (sync.shared() && !document.hidden) syncTick(); }, 2000);
@@ -1001,7 +1045,7 @@ function renderLog(){
 }
 
 function renderAll(){
-  if (!F && tab === 'game') F = benchNext();
+  if (!F && tab === 'game') F = benchNext() || takeNext();
   document.documentElement.lang = lang;
   renderHeader();
   ({game: renderGame, box: renderBox, shots: renderShots, log: renderLog})[tab]();
@@ -1016,7 +1060,7 @@ const H = {
   skip: () => skip(),
   later: () => later(),
   unres: () => { F.res = null; renderAll(); focusIn('.ask [data-act="res"]'); },
-  back: () => { if (F && F.bench) benchQ.shift(); F = null; fillSkip = null; renderAll(); },
+  back: () => { dismiss(); fillSkip = null; renderAll(); },
   fill: () => startFill(),
   sub: d => startSub(d.team),
   subok: () => subCommit(),
@@ -1047,6 +1091,9 @@ const H = {
   sharesheet: () => shareSheet(),
   sharestart: (d, b) => startSharing(b),
   sharestop: () => stopSharing(),
+  role: d => { sync.setRole(d.v); takeSkip.clear(); F = null; shareSheet(); renderAll(); },
+  deleg: () => commit({op:'meta', patch:{delegate: DELEGABLE.filter(k => checked('deleg').includes(k))}}),
+  take: () => { sync.setTake(checked('take')); takeSkip.clear(); renderAll(); },
   copylink: () => navigator.clipboard.writeText(joinLink()).then(() => toast(T.copied), () => $('#shareLink').select()),
 };
 document.addEventListener('click', e => {
@@ -1056,7 +1103,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('#overlay').hidden) { if ($('#sheet [data-act="close"]')) closeSheet(); }
-  else if (F) { if (F.bench) benchQ.shift(); F = null; renderAll(); }
+  else if (F) { dismiss(); renderAll(); }
 });
 
 FULL_MQ.addEventListener('change', () => { if (tab === 'game') renderAll(); });
