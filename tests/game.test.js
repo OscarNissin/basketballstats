@@ -272,6 +272,10 @@ test('checkOp: toiselta laitteelta tuleva muutos tarkistetaan ennen soveltamista
   assert.equal(checkOp(g, { op: 'meta', patch: { delegate: ['pid'] } }), false);
   assert.equal(checkOp(g, { op: 'meta', patch: { delegate: ['reb', 'reb'] } }), false);
   assert.equal(checkOp(g, { op: 'meta', patch: { delegate: 'reb' } }), false);
+  assert.equal(checkOp(g, { op: 'meta', patch: { ended: '2026-12-23T18:30:00.000Z' } }), true);
+  assert.equal(checkOp(g, { op: 'meta', patch: { ended: null } }), true);
+  assert.equal(checkOp(g, { op: 'meta', patch: { ended: 'eilen' } }), false);
+  assert.equal(checkOp(g, { op: 'meta', patch: { ended: 1 } }), false);
   assert.equal(checkOp(g, { op: 'drop' }), false);
   assert.equal(checkOp(g, null), false);
 });
@@ -291,10 +295,11 @@ test('periodScores: jaksot viimeiseen käytettyyn asti, pisteet heitoista ja vap
 
 test('ottelutiedosto: tallennus ja avaus palauttavat saman ottelun', () => {
   const g = game([shot('home', 'h1', 3, true, { x: 100, y: 200 }), { type: 'lineup', team: 'away', pid: null, pids: ['a1'] }]);
-  g.started = '2026-12-22T16:00:00.000Z';
+  g.started = '2026-12-22T16:00:00.000Z'; g.ended = '2026-12-22T17:30:00.000Z';
   const back = readGameFile(gameFile(g));
   assert.deepEqual(back.events, g.events);
   assert.equal(back.started, g.started);
+  assert.equal(back.ended, g.ended);
   assert.equal(back.seq, 3);
   assert.deepEqual(stats(back), stats(g));
 });
@@ -313,9 +318,10 @@ test('ottelutiedosto: virheelliset tiedostot hylätään koodilla', () => {
 
 test('checkGame: korjaa laskurin ja jakson, poistaa virheellisen päivämäärän', () => {
   const g = /** @type {any} */ (game([shot('home', 'h1', 2, true)]));
-  g.seq = 1; g.period = 'Q9'; g.started = 'eilen';
+  g.seq = 1; g.period = 'Q9'; g.started = 'eilen'; g.ended = { x: 1 };
   checkGame(g);
   assert.equal(g.seq, 2);
   assert.equal(g.period, 'Q1');
   assert.equal('started' in g, false);
+  assert.equal('ended' in g, false);
 });

@@ -224,6 +224,13 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 .rep-cmp .note{text-align:center;margin:0}
 .rep-box .tablewrap{margin-bottom:0}
 .legend-txt{margin:0;font-size:13px}
+.endcard{max-width:640px;margin:8px auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.endcard .kicker{margin:0;font-size:13px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.endcard h1{margin:2px 0;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:36px;line-height:1.1}
+.endcard h1 .home{color:var(--home)} .endcard h1 .away{color:var(--away)}
+.endcard .note{margin:0 0 12px}
+.endacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.warnline{background:var(--warn-bg);border-radius:8px;padding:8px 10px}
 @media print{
   :root,:root:not([data-theme="light"]),:root[data-theme="dark"]{--bg:#fff;--surface:#fff;--ink:#17202B;--muted:#5D6B7A;--line:#CBD3DC;--home:#1D4E9E;--away:#B8322A;color-scheme:light}
   header.top,.rep-actions,#toast,#overlay,body::before{display:none!important}
@@ -233,6 +240,8 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
   .rep{gap:12px}
   .tablewrap{overflow:visible;border-radius:0}
   .rep-box,.rep-cmp{break-inside:avoid}
+  /* Safari ei noudata osion break-insidea, jos osio ei mahdu sivulle: rivit ja otsikot pidetään silti ehjinä */
+  tr,th,td{break-inside:avoid;page-break-inside:avoid} thead{display:table-header-group} h2{break-after:avoid;page-break-after:avoid}
   table{font-size:11px} th,td{padding:3px 6px}
   tr.pct td,.rep-cmp tbody th{font-size:inherit}
   .rep-cmp table{font-size:12px}
@@ -326,6 +335,8 @@ const L = {
       err_rate_limit:'Liian monta jakoa lyhyessä ajassa. Yritä myöhemmin uudelleen.', err_game_full:'Jaettu ottelu on täynnä (20 000 muutosta). Lopeta jakaminen ja jatka tällä laitteella.',
       err_too_large:'Ottelu on liian suuri jaettavaksi.', server:'Palvelinvirhe. Yritetään uudelleen.'},
     fileErr:{format:'Tiedosto ei ole ottelutiedosto.', size:'Tiedosto on liian suuri.', newer:'Tiedosto on tehty uudemmalla versiolla: päivitä sivu ja yritä uudelleen.', invalid:'Tiedostossa on virheellisiä tietoja, joten sitä ei avattu.'},
+    endGame:'Päätä ottelu', resume:'Jatka kirjausta', ended:'Ottelu päättyi', endIntro:'Kirjaus on lukittu. Valitse, mitä tehdään seuraavaksi.',
+    endReplay:'▶ Toista ottelu', endBox:'Tilastot ja tulostus', endOpen: n => `${n} kirjausta on vielä täydentämättä. Jatka kirjausta, jos haluat täydentää ne.`,
     newGame:'Uusi ottelu', lang:'In English', undo:'↶ Kumoa', undone:'Kumottu: ', menu:'Valikko', all:'Kaikki →', recent:'Tapahtumat', views:'Näkymät',
     teamFouls:'Joukkuevirheet', tfShort:'JV', bonus:'raja täynnä',
     period: p => p[0] === 'Q' ? p[1] + '. jakso' : p[2] + '. jatkoaika',
@@ -400,6 +411,8 @@ const L = {
       err_rate_limit:'Too many shared games in a short time. Try again later.', err_game_full:'The shared game is full (20,000 changes). Stop sharing and continue on this device.',
       err_too_large:'The game is too large to share.', server:'Server error. Retrying.'},
     fileErr:{format:'This is not a game file.', size:'The file is too large.', newer:'The file was made with a newer version: reload the page and try again.', invalid:'The file contains invalid data, so it was not opened.'},
+    endGame:'End game', resume:'Continue recording', ended:'Game over', endIntro:'Recording is locked. Choose what to do next.',
+    endReplay:'▶ Replay the game', endBox:'Box score and printing', endOpen: n => `${n} entries are still incomplete. Continue recording to complete them.`,
     newGame:'New game', lang:'Suomeksi', undo:'↶ Undo', undone:'Undone: ', menu:'Menu', all:'All →', recent:'Events', views:'Views',
     teamFouls:'Team fouls', tfShort:'TF', bonus:'bonus',
     period: p => p,
@@ -550,9 +563,9 @@ function fromFull(xf, yf, team){
   const left = leftTeam(S.period) === team, a = left ? xf : FL - xf;
   return {x: Math.round(left ? 1500 - yf : yf), y: Math.round(a <= MID ? a : 2800 - (FL - a))};
 }
-function fullCourtSVG(shots, extra = ''){
-  const lt = leftTeam(S.period), rt = other(lt);
-  return `<svg id="mainCourt" class="court" viewBox="0 0 ${FL} 1500" role="img">
+function fullCourtSVG(shots, extra = '', period = S.period, id = 'mainCourt'){
+  const lt = leftTeam(period), rt = other(lt);
+  return `<svg ${id ? `id="${id}"` : ''} class="court" viewBox="0 0 ${FL} 1500" role="img">
     <rect class="c-floor" width="${FL}" height="1500"/>
     <text class="c-label" x="${MID - 60}" y="130" text-anchor="end">← ${esc(S[lt].name)}</text>
     <text class="c-label" x="${MID + 60}" y="130">${esc(S[rt].name)} →</text>
@@ -990,6 +1003,21 @@ function renderGame(){
 }
 function bindKind(){ const k = $('#kind'); if (k) k.onchange = e => { F.kind = e.target.value; }; }
 
+// Päättynyt ottelu: kirjaus lukittu (myös muilla jaetun ottelun laitteilla), tarjolla tallennus, toisto ja tilastot.
+function renderEnded(){
+  const st = stats(S), n = queue(S).reduce((k, e) => k + e.open.length, 0);
+  $('#view').innerHTML = `<section class="endcard" aria-labelledby="end-h">
+    <p class="kicker">${T.ended} · ${fmtDateTime(S.ended)}</p>
+    <h1 id="end-h"><span class="home">${esc(S.home.name)} ${st.tot.home.pts}</span> – <span class="away">${st.tot.away.pts} ${esc(S.away.name)}</span></h1>
+    <p class="note">${T.periodsLine} ${periodScores(S).map(r => `${r.home}–${r.away}`).join(' · ')}</p>
+    <p>${T.endIntro}</p>${n ? `<p class="warnline">${T.endOpen(n)}</p>` : ''}
+    <div class="endacts"><button class="btn primary" data-act="savefile">${T.saveFile}</button>
+      <button class="btn" data-act="endreplay" ${S.events.length ? '' : 'disabled'}>${T.endReplay}</button>
+      <button class="btn" data-act="tab" data-v="box">${T.endBox}</button>
+      <button class="btn" data-act="newgame">${T.newGame}</button></div>
+    <div class="sheet-foot"><button class="btn" data-act="resume">${T.resume}</button></div></section>`;
+}
+
 const pmFmt = n => n > 0 ? '+' + n : String(n);
 function renderBox(){
   const st = stats(S), adv = advanced(S), ent = lineups(S).entries, pm = plusMinus(S), lu = hasLineup;
@@ -1081,15 +1109,15 @@ function replayStep(){
   $('#rpRange').max = n; $('#rpRange').value = i;
   $('#rpPos').textContent = T.replayPos(i, n);
   $('#rpPlay').textContent = replay.playing ? T.pause : T.play;
-  const ring = cur && shotsOf([cur]).length ? `<circle class="tapring" cx="${cur.x}" cy="${Math.min(cur.y, 1370)}" r="70"/>` : '';
+  const p = cur && shotsOf([cur]).length && toFull(cur), ring = p ? `<circle class="tapring" cx="${p.x}" cy="${p.y}" r="70"/>` : '';
   $('#rpBody').innerHTML = `<p class="rp-score"><span class="home">${esc(S.home.name)} ${st.tot.home.pts}</span> – <span class="away">${st.tot.away.pts} ${esc(S.away.name)}</span>
       <span class="rp-per">${cur ? T.period(cur.period) : T.replayStart}</span></p>
-    <div class="rp-main">${courtSVG(shotsOf(evs), null, false, ring)}
+    <div class="rp-main">${fullCourtSVG(shotsOf(evs), ring, cur ? cur.period : 'Q1', null)}
     ${i ? `<ul class="log rp-log">${evs.slice(-8).reverse().map((e, k) => `<li class="${k === 0 ? 'cur' : ''} ${e.parent ? 'child' : ''}"><span class="per">${e.period.replace('Q','')}</span><span class="dot ${e.team}"></span><span class="tx">${esc(describe(e))}</span></li>`).join('')}</ul>` : ''}</div>`;
 }
 
 function logItem(e, compact){
-  const edit = e.type === 'lineup' || e.type === 'sub' ? '' : `<button class="ib" data-act="edit" data-id="${e.id}" aria-label="${T.edit}: ${esc(describe(e))}">✎</button>`;
+  const edit = e.type === 'lineup' || e.type === 'sub' || S.ended ? '' : `<button class="ib" data-act="edit" data-id="${e.id}" aria-label="${T.edit}: ${esc(describe(e))}">✎</button>`;
   const del = compact ? `<button class="ib" data-act="del" data-id="${e.id}" aria-label="${T.remove}: ${esc(describe(e))}">✕</button>` : `<button class="btn sm" data-act="del" data-id="${e.id}">${T.remove}</button>`;
   return `<li class="${e.parent ? 'child' : ''}"><span class="per">${e.period.replace('Q','')}</span><span class="dot ${e.team}"></span><span class="tx">${esc(describe(e))}${e.open?.length ? `<br><span class="openw">${e.open.map(k => T.openWhat[k]).join(', ')}</span>` : ''}</span>${e.open?.length ? `<span class="badge">${T.openBadge}</span>` : ''}${edit}${del}</li>`;
 }
@@ -1105,10 +1133,11 @@ function renderLog(){
 }
 
 function renderAll(){
-  if (!F && tab === 'game') F = benchNext() || takeNext();
+  if (S.ended) F = null;
+  else if (!F && tab === 'game') F = benchNext() || takeNext();
   document.documentElement.lang = lang;
   renderHeader();
-  ({game: renderGame, box: renderBox, shots: renderShots, log: renderLog})[tab]();
+  ({game: S.ended ? renderEnded : renderGame, box: renderBox, shots: renderShots, log: renderLog})[tab]();
 }
 
 /* ---------- Events ---------- */
@@ -1135,6 +1164,7 @@ const H = {
   del: d => { F = null; commit({op:'del', id:+d.id}); },
   swap: () => commit({op:'meta', patch:{homeLeft: S.homeLeft === false}}),
   menu: () => openSheet(`<h2>${T.menu}</h2><div class="menu">
+    <button class="btn" data-act="${S.ended ? 'resume' : 'endgame'}">${S.ended ? T.resume : T.endGame}</button>
     <button class="btn" data-act="newgame">${T.newGame}</button>
     <button class="btn" data-act="sharesheet">${T.shareTitle}</button>
     <button class="btn" data-act="savefile">${T.saveFile}</button><button class="btn" data-act="openfile">${T.openFile}</button>
@@ -1142,6 +1172,9 @@ const H = {
     <button class="btn" data-act="lang" lang="${lang === 'fi' ? 'en' : 'fi'}">${T.lang}</button></div>
     <div class="sheet-foot"><button class="btn" data-act="close">${T.close}</button></div>`),
   newgame: () => setupSheet(),
+  endgame: () => { closeSheet(); tab = 'game'; commit({op:'meta', patch:{ended: new Date().toISOString()}}); window.scrollTo(0, 0); },
+  resume: () => { closeSheet(); commit({op:'meta', patch:{ended: null}}); },
+  endreplay: () => { tab = 'shots'; renderAll(); startReplay(); },
   setupSave: () => setupSave(),
   print: () => window.print(),
   csv: () => download(csvFile()),
