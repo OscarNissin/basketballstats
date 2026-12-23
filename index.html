@@ -237,10 +237,11 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
   body{background:#fff;font-size:12px}
   main#view{max-width:none;padding:0}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .rep{gap:12px}
+  /* WebKit ei jaa grid-asettelun sisältöä sivuille (leikkaa rivit kesken): tulosteessa tavallinen lohkoasettelu */
+  .rep{display:block} .rep>*+*{margin-top:12px}
   .tablewrap{overflow:visible;border-radius:0}
   .rep-box,.rep-cmp{break-inside:avoid}
-  /* Safari ei noudata osion break-insidea, jos osio ei mahdu sivulle: rivit ja otsikot pidetään silti ehjinä */
+  /* Rivit ja otsikot pidetään ehjinä myös silloin, kun osio ei mahdu yhdelle sivulle */
   tr,th,td{break-inside:avoid;page-break-inside:avoid} thead{display:table-header-group} h2{break-after:avoid;page-break-after:avoid}
   table{font-size:11px} th,td{padding:3px 6px}
   tr.pct td,.rep-cmp tbody th{font-size:inherit}
