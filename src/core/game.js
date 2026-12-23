@@ -19,8 +19,9 @@
 /**
  * Ottelu. `v` = tietomallin versio (2: aukot ja vaihdot; puuttuu = 1).
  * `started` = ottelun aloitushetki (ISO 8601, raportin päivämäärä).
+ * `delegate` = jaetussa ottelussa avustajalaitteille siirretyt jatkokysymykset (pääkirjaajan laite ei kysy niitä).
  * @typedef {{v?: number, started?: string, home: {name: string, players: Player[]}, away: {name: string, players: Player[]}, period: string,
- *   events: GameEvent[], seq: number, homeLeft?: boolean}} Game
+ *   events: GameEvent[], seq: number, homeLeft?: boolean, delegate?: OpenItem[]}} Game
  */
 /** @typedef {{pts: number, fgm: number, fga: number, tpm: number, tpa: number, ftm: number, fta: number, oreb: number, dreb: number, ast: number, stl: number, blk: number, tov: number, pf: number, fd: number}} StatLine */
 
@@ -168,6 +169,10 @@ export function migrate(g) {
 
 const TYPES = ['shot', 'ft', 'reb', 'ast', 'stl', 'blk', 'tov', 'foul', 'fd', 'lineup', 'sub'];
 const OPEN = ['pid', 'ast', 'reb', 'blk', 'tov', 'fd'];
+/** Jatkokysymykset, jotka voi siirtää avustajalaitteelle. @type {OpenItem[]} */
+export const DELEGABLE = ['ast', 'reb', 'blk', 'tov', 'fd'];
+const delegateList = /** @param {any} a */ a => a === undefined
+  || (Array.isArray(a) && a.every(k => DELEGABLE.includes(k)) && new Set(a).size === a.length);
 export const FILE_FORMAT = 'bbstats-ottelu';
 export const LIMITS = { players: 60, events: 10000, bytes: 5000000 };
 
@@ -199,6 +204,7 @@ export function checkGame(g) {
   }
   migrate(g);
   for (const e of g.events) ok(validEvent(e));
+  ok(delegateList(g.delegate));
   if (!PERIODS.includes(g.period)) g.period = 'Q1';
   if (g.started !== undefined && (typeof g.started !== 'string' || isNaN(Date.parse(g.started)))) delete g.started;
   g.seq = Math.max(Number.isInteger(g.seq) ? g.seq : 1, ...g.events.map(/** @param {GameEvent} e */ e => e.id + 1));
@@ -228,10 +234,10 @@ export const queue = g => g.events.filter(e => e.open?.length);
  * - add: tapahtuma loppuun; child = emotapahtuman ja sen aiempien liitosten perään; before = annetun tapahtuman eteen.
  * - set: kenttien arvot. del: tapahtuma liitoksineen.
  * - open / resolve: yksi aukko lisää tai pois, jolloin eri laitteilla täytetyt aukot eivät kumoa toisiaan.
- * - meta: nykyinen jakso tai puolten vaihto.
+ * - meta: nykyinen jakso, puolten vaihto tai avustajille siirretyt jatkokysymykset.
  * @typedef {{op: 'add', ev: GameEvent, child?: boolean, before?: number} | {op: 'set', id: number, patch: Partial<GameEvent>}
  *   | {op: 'del', id: number} | {op: 'open' | 'resolve', id: number, item: OpenItem}
- *   | {op: 'meta', patch: {period?: string, homeLeft?: boolean}}} Op
+ *   | {op: 'meta', patch: {period?: string, homeLeft?: boolean, delegate?: OpenItem[]}}} Op
  */
 
 /**
@@ -258,8 +264,8 @@ export function checkOp(g, op) {
     }
     case 'del': return id;
     case 'open': case 'resolve': return id && OPEN.includes(op.item);
-    case 'meta': return patch && Object.keys(op.patch).every(k => k === 'period' || k === 'homeLeft')
-      && (op.patch.period === undefined || PERIODS.includes(op.patch.period)) && bool(op.patch.homeLeft);
+    case 'meta': return patch && Object.keys(op.patch).every(k => k === 'period' || k === 'homeLeft' || k === 'delegate')
+      && (op.patch.period === undefined || PERIODS.includes(op.patch.period)) && bool(op.patch.homeLeft) && delegateList(op.patch.delegate);
   }
   return false;
 }
