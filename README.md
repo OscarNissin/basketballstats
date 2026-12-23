@@ -1,7 +1,8 @@
 # Koripallotilastot (basketballstats)
 
 Koripallo-ottelun tilastointi selaimessa: heitot kenttäkuvaan, levypallot, syötöt, riistot, menetykset ja virheet,
-box score, heittokartta ja tapahtumaloki. Toimii ilman verkkoa (PWA), tiedot tallentuvat laitteelle.
+box score, heittokartta, ottelun toisto ja tapahtumaloki. Valikon Päätä ottelu lukitsee kirjauksen (myös jaetun ottelun muilla
+laitteilla) ja tarjoaa tallennuksen, toiston ja tilastot; kirjausta voi jatkaa. Toimii ilman verkkoa (PWA), tiedot tallentuvat laitteelle.
 
 - Osoite: https://stats.pilke.dev/ (vanha https://oscarnissin.github.io/basketballstats/ ohjataan uuteen)
 - Julkaisu: Cloudflare (static assets). Yhdistäminen `main`-haaraan julkaisee sivuston; työ haaroissa ja pull requesteina.

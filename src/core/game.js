@@ -18,9 +18,10 @@
  */
 /**
  * Ottelu. `v` = tietomallin versio (2: aukot ja vaihdot; puuttuu = 1).
- * `started` = ottelun aloitushetki (ISO 8601, raportin päivämäärä).
+ * `started` = ottelun aloitushetki (ISO 8601, raportin päivämäärä). `ended` = päättymishetki; päättynyttä ottelua ei kirjata ennen kuin
+ * kirjausta jatketaan (null).
  * `delegate` = jaetussa ottelussa avustajalaitteille siirretyt jatkokysymykset (pääkirjaajan laite ei kysy niitä).
- * @typedef {{v?: number, started?: string, home: {name: string, players: Player[]}, away: {name: string, players: Player[]}, period: string,
+ * @typedef {{v?: number, started?: string, ended?: string | null, home: {name: string, players: Player[]}, away: {name: string, players: Player[]}, period: string,
  *   events: GameEvent[], seq: number, homeLeft?: boolean, delegate?: OpenItem[]}} Game
  */
 /** @typedef {{pts: number, fgm: number, fga: number, tpm: number, tpa: number, ftm: number, fta: number, oreb: number, dreb: number, ast: number, stl: number, blk: number, tov: number, pf: number, fd: number}} StatLine */
@@ -206,10 +207,13 @@ export function checkGame(g) {
   for (const e of g.events) ok(validEvent(e));
   ok(delegateList(g.delegate));
   if (!PERIODS.includes(g.period)) g.period = 'Q1';
-  if (g.started !== undefined && (typeof g.started !== 'string' || isNaN(Date.parse(g.started)))) delete g.started;
+  for (const k of ['started', 'ended']) if (g[k] !== undefined && !isoTime(g[k])) delete g[k];
   g.seq = Math.max(Number.isInteger(g.seq) ? g.seq : 1, ...g.events.map(/** @param {GameEvent} e */ e => e.id + 1));
   return g;
 }
+
+/** @param {any} v */
+const isoTime = v => typeof v === 'string' && v.length <= 40 && !isNaN(Date.parse(v));
 
 /** Ottelu tiedostoksi (koko tapahtumalista, joten tiedostosta saa takaisin saman ottelun). @param {Game} g */
 export const gameFile = g => JSON.stringify({ format: FILE_FORMAT, v: VERSION, game: g });
@@ -234,10 +238,10 @@ export const queue = g => g.events.filter(e => e.open?.length);
  * - add: tapahtuma loppuun; child = emotapahtuman ja sen aiempien liitosten perään; before = annetun tapahtuman eteen.
  * - set: kenttien arvot. del: tapahtuma liitoksineen.
  * - open / resolve: yksi aukko lisää tai pois, jolloin eri laitteilla täytetyt aukot eivät kumoa toisiaan.
- * - meta: nykyinen jakso, puolten vaihto tai avustajille siirretyt jatkokysymykset.
+ * - meta: nykyinen jakso, puolten vaihto, avustajille siirretyt jatkokysymykset tai ottelun päättyminen (ended; null = jatketaan).
  * @typedef {{op: 'add', ev: GameEvent, child?: boolean, before?: number} | {op: 'set', id: number, patch: Partial<GameEvent>}
  *   | {op: 'del', id: number} | {op: 'open' | 'resolve', id: number, item: OpenItem}
- *   | {op: 'meta', patch: {period?: string, homeLeft?: boolean, delegate?: OpenItem[]}}} Op
+ *   | {op: 'meta', patch: {period?: string, homeLeft?: boolean, delegate?: OpenItem[], ended?: string | null}}} Op
  */
 
 /**
@@ -264,8 +268,9 @@ export function checkOp(g, op) {
     }
     case 'del': return id;
     case 'open': case 'resolve': return id && OPEN.includes(op.item);
-    case 'meta': return patch && Object.keys(op.patch).every(k => k === 'period' || k === 'homeLeft' || k === 'delegate')
-      && (op.patch.period === undefined || PERIODS.includes(op.patch.period)) && bool(op.patch.homeLeft) && delegateList(op.patch.delegate);
+    case 'meta': return patch && Object.keys(op.patch).every(k => ['period', 'homeLeft', 'delegate', 'ended'].includes(k))
+      && (op.patch.period === undefined || PERIODS.includes(op.patch.period)) && bool(op.patch.homeLeft) && delegateList(op.patch.delegate)
+      && (op.patch.ended === undefined || op.patch.ended === null || isoTime(op.patch.ended));
   }
   return false;
 }
