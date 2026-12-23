@@ -216,55 +216,75 @@ export function readGameFile(text) {
 export const queue = g => g.events.filter(e => e.open?.length);
 
 /**
- * Täydennyksen tapahtuma (esim. myöhemmin kirjattu levypallo) lisätään heti emotapahtumansa ja sen aiempien liitosten perään, jolloin
- * jakso ja järjestys vastaavat ottelun kulkua (toisen mahdollisuuden pisteet ja pisteet menetyksistä lasketaan järjestyksestä).
- * @param {Game} g @param {number} parentId @param {Omit<GameEvent, 'id' | 'period' | 'parent'>} ev @returns {GameEvent}
+ * Muutos: ottelun tapahtumat, jakso ja puolet muuttuvat vain näiden kautta, jotta sama muutoslista samassa järjestyksessä antaa
+ * jokaisella laitteella saman ottelun (yhteiskirjaus). Soveltaminen ei kaadu, vaikka kohde puuttuu (toinen laite on voinut poistaa
+ * sen): puuttuvan tapahtuman muutos ohitetaan ja puuttuva sijoituskohta lisää loppuun. Jo olemassa olevan id:n lisäys ohitetaan.
+ * - add: tapahtuma loppuun; child = emotapahtuman ja sen aiempien liitosten perään; before = annetun tapahtuman eteen.
+ * - set: kenttien arvot. del: tapahtuma liitoksineen.
+ * - open / resolve: yksi aukko lisää tai pois, jolloin eri laitteilla täytetyt aukot eivät kumoa toisiaan.
+ * - meta: nykyinen jakso tai puolten vaihto.
+ * @typedef {{op: 'add', ev: GameEvent, child?: boolean, before?: number} | {op: 'set', id: number, patch: Partial<GameEvent>}
+ *   | {op: 'del', id: number} | {op: 'open' | 'resolve', id: number, item: OpenItem}
+ *   | {op: 'meta', patch: {period?: string, homeLeft?: boolean}}} Op
  */
-export function insertChild(g, parentId, ev) {
-  const parent = g.events.find(e => e.id === parentId);
-  if (!parent) throw new Error('emotapahtumaa ei löydy: ' + parentId);
-  const child = /** @type {GameEvent} */ ({ ...ev, id: g.seq++, period: parent.period, parent: parentId });
-  let at = g.events.indexOf(parent) + 1;
-  while (at < g.events.length && g.events[at].parent === parentId) at++;
-  g.events.splice(at, 0, child);
-  return child;
+
+/** Soveltaa muutoksen otteluun paikallaan. Lisätty tapahtuma on kopio, joten muutos itse ei muutu myöhemmin. @param {Game} g @param {Op} op */
+export function applyOp(g, op) {
+  if (op.op === 'meta') { Object.assign(g, op.patch); return; }
+  if (op.op === 'add') {
+    if (g.events.some(e => e.id === op.ev.id)) return;
+    const ev = { ...op.ev };
+    let at = op.before !== undefined ? g.events.findIndex(e => e.id === op.before) : -1;
+    if (op.child) {
+      at = g.events.findIndex(e => e.id === ev.parent);
+      if (at >= 0) { at++; while (at < g.events.length && g.events[at].parent === ev.parent) at++; }
+    }
+    g.events.splice(at < 0 ? g.events.length : at, 0, ev);
+    g.seq = Math.max(g.seq, ev.id + 1);
+    return;
+  }
+  if (op.op === 'del') { g.events = g.events.filter(e => e.id !== op.id && e.parent !== op.id); return; }
+  const e = g.events.find(x => x.id === op.id);
+  if (!e) return;
+  if (op.op === 'set') Object.assign(e, op.patch);
+  else if (op.op === 'open') { if (!e.open?.includes(op.item)) e.open = [...(e.open ?? []), op.item]; }
+  else if (e.open) { e.open = e.open.filter(k => k !== op.item); if (!e.open.length) delete e.open; }
 }
 
 /**
- * Heiton tai vapaaheiton tuloksen korjaus. Tulokseen sopimattomat liitokset ja aukot poistetaan: sisään menneellä heitolla ei ole
- * levypalloa eikä torjuntaa, ohi menneellä ei syöttöä.
- * @param {Game} g @param {number} id @param {boolean} made @returns {GameEvent[]} poistetut liitokset
+ * Täydennyksen tapahtuma (esim. myöhemmin kirjattu levypallo) lisätään heti emotapahtumansa ja sen aiempien liitosten perään, jolloin
+ * jakso ja järjestys vastaavat ottelun kulkua (toisen mahdollisuuden pisteet ja pisteet menetyksistä lasketaan järjestyksestä).
+ * @param {Game} g @param {number} parentId @param {Omit<GameEvent, 'id' | 'period' | 'parent'>} ev @returns {Op}
  */
-export function setResult(g, id, made) {
-  const e = g.events.find(x => x.id === id);
-  if (!e || (e.type !== 'shot' && e.type !== 'ft')) throw new Error('ei heittoa: ' + id);
-  e.made = made;
-  const bad = made ? ['reb', 'blk'] : ['ast'];
-  const removed = g.events.filter(c => c.parent === id && bad.includes(c.type));
-  g.events = g.events.filter(c => !removed.includes(c));
-  if (e.open) { e.open = e.open.filter(k => !bad.includes(k)); if (!e.open.length) delete e.open; }
-  return removed;
+export function childOp(g, parentId, ev) {
+  const parent = g.events.find(e => e.id === parentId);
+  if (!parent) throw new Error('emotapahtumaa ei löydy: ' + parentId);
+  return { op: 'add', child: true, ev: /** @type {GameEvent} */ ({ ...ev, id: g.seq, period: parent.period, parent: parentId }) };
 }
 
 /**
  * Unohtunut vaihto kirjataan sen tapahtuman eteen, jonka takia se huomattiin (penkillä olevalle kirjattu tilasto), samaan jaksoon:
  * +/- lasketaan tapahtumahetken kokoonpanosta.
- * @param {Game} g @param {number} id @param {Omit<GameEvent, 'id' | 'period'>} ev @returns {GameEvent}
+ * @param {Game} g @param {number} id @param {Omit<GameEvent, 'id' | 'period'>} ev @returns {Op}
  */
-export function insertBefore(g, id, ev) {
-  const at = g.events.findIndex(e => e.id === id);
-  if (at < 0) throw new Error('tapahtumaa ei löydy: ' + id);
-  const e = /** @type {GameEvent} */ ({ ...ev, id: g.seq++, period: g.events[at].period });
-  g.events.splice(at, 0, e);
-  return e;
+export function beforeOp(g, id, ev) {
+  const target = g.events.find(e => e.id === id);
+  if (!target) throw new Error('tapahtumaa ei löydy: ' + id);
+  return { op: 'add', before: id, ev: /** @type {GameEvent} */ ({ ...ev, id: g.seq, period: target.period }) };
 }
 
-/** Merkitsee aukon käsitellyksi (täytetty tai todettu, ettei tietoa ole). @param {Game} g @param {number} id @param {OpenItem} item */
-export function resolve(g, id, item) {
+/**
+ * Heiton tai vapaaheiton tuloksen korjaus. Tulokseen sopimattomat liitokset ja aukot poistetaan: sisään menneellä heitolla ei ole
+ * levypalloa eikä torjuntaa, ohi menneellä ei syöttöä.
+ * @param {Game} g @param {number} id @param {boolean} made @returns {Op[]}
+ */
+export function resultOps(g, id, made) {
   const e = g.events.find(x => x.id === id);
-  if (!e?.open) return;
-  e.open = e.open.filter(k => k !== item);
-  if (!e.open.length) delete e.open;
+  if (!e || (e.type !== 'shot' && e.type !== 'ft')) throw new Error('ei heittoa: ' + id);
+  const bad = made ? ['reb', 'blk'] : ['ast'];
+  return [/** @type {Op} */ ({ op: 'set', id, patch: { made } }),
+    ...(e.open ?? []).filter(k => bad.includes(k)).map(item => /** @type {Op} */ ({ op: 'resolve', id, item })),
+    ...g.events.filter(c => c.parent === id && bad.includes(c.type)).map(c => /** @type {Op} */ ({ op: 'del', id: c.id }))];
 }
 
 /**
