@@ -171,6 +171,19 @@ const OPEN = ['pid', 'ast', 'reb', 'blk', 'tov', 'fd'];
 export const FILE_FORMAT = 'bbstats-ottelu';
 export const LIMITS = { players: 60, events: 10000, bytes: 5000000 };
 
+const strs = /** @param {any} a */ a => a === undefined || (Array.isArray(a) && a.length <= LIMITS.players && a.every(x => typeof x === 'string'));
+const num = /** @param {any} n */ n => typeof n === 'number' && Number.isFinite(n);
+const bool = /** @param {any} b */ b => b === undefined || typeof b === 'boolean';
+
+/** Tapahtuman kenttien tyypit (muualta tulevan tiedon tarkistus). @param {any} e */
+function validEvent(e) {
+  return !!e && typeof e === 'object' && Number.isInteger(e.id) && TYPES.includes(e.type) && (e.team === 'home' || e.team === 'away')
+    && PERIODS.includes(e.period) && (e.pid === null || e.pid === undefined || typeof e.pid === 'string')
+    && (e.parent === undefined || Number.isInteger(e.parent)) && strs(e.pids) && strs(e.in) && strs(e.out)
+    && (e.open === undefined || (Array.isArray(e.open) && e.open.every(k => OPEN.includes(k)))) && bool(e.made) && bool(e.off) && bool(e.fb)
+    && (e.type !== 'shot' || (num(e.x) && num(e.y) && (e.pts === 2 || e.pts === 3) && KINDS.includes(e.kind)));
+}
+
 /**
  * Tarkistaa muualta (tiedosto, vanha osoite) tulevan ottelun ennen käyttöä: rakenne, rajat ja kenttien tyypit, koska arvoja
  * käytetään sellaisenaan laskennassa ja kenttäkuvan SVG:ssä. Muuntaa nykyiseen malliin. Virheen viesti on koodi: 'invalid'.
@@ -178,8 +191,6 @@ export const LIMITS = { players: 60, events: 10000, bytes: 5000000 };
  */
 export function checkGame(g) {
   const ok = /** @param {boolean} c */ c => { if (!c) throw new Error('invalid'); };
-  const strs = /** @param {any} a */ a => a === undefined || (Array.isArray(a) && a.length <= LIMITS.players && a.every(x => typeof x === 'string'));
-  const num = /** @param {any} n */ n => typeof n === 'number' && Number.isFinite(n);
   ok(!!g && typeof g === 'object' && Array.isArray(g.events) && g.events.length <= LIMITS.events);
   for (const t of ['home', 'away']) {
     const team = g[t];
@@ -187,12 +198,7 @@ export function checkGame(g) {
     for (const p of team.players) ok(!!p && typeof p.id === 'string' && typeof p.num === 'string' && typeof p.name === 'string');
   }
   migrate(g);
-  for (const e of g.events) {
-    ok(!!e && Number.isInteger(e.id) && TYPES.includes(e.type) && (e.team === 'home' || e.team === 'away') && PERIODS.includes(e.period));
-    ok((e.pid === null || e.pid === undefined || typeof e.pid === 'string') && (e.parent === undefined || Number.isInteger(e.parent)));
-    ok(strs(e.pids) && strs(e.in) && strs(e.out) && (e.open === undefined || (Array.isArray(e.open) && e.open.every(k => OPEN.includes(k)))));
-    if (e.type === 'shot') ok(num(e.x) && num(e.y) && (e.pts === 2 || e.pts === 3) && KINDS.includes(e.kind));
-  }
+  for (const e of g.events) ok(validEvent(e));
   if (!PERIODS.includes(g.period)) g.period = 'Q1';
   if (g.started !== undefined && (typeof g.started !== 'string' || isNaN(Date.parse(g.started)))) delete g.started;
   g.seq = Math.max(Number.isInteger(g.seq) ? g.seq : 1, ...g.events.map(/** @param {GameEvent} e */ e => e.id + 1));
@@ -228,6 +234,36 @@ export const queue = g => g.events.filter(e => e.open?.length);
  *   | {op: 'meta', patch: {period?: string, homeLeft?: boolean}}} Op
  */
 
+/**
+ * Yhteiskirjauksessa jokainen laite antaa uusille tapahtumille id:t omasta lohkostaan (laitteen numero × ID_BLOCK), jolloin eri laitteilla
+ * samaan aikaan kirjatut tapahtumat eivät saa samaa id:tä. Jakamaton ottelu ja jakamisen aloittanut laite käyttävät lohkoa 0.
+ */
+export const ID_BLOCK = 1000000;
+
+/**
+ * Toiselta laitteelta tulleen muutoksen tarkistus ennen soveltamista: rakenne, kenttien tyypit ja rajat, koska arvoja käytetään sellaisenaan
+ * laskennassa ja kenttäkuvan SVG:ssä. Muutos tarkistetaan sitä tilaa vasten, johon se sovelletaan (muokattu tapahtuma kokonaisuutena).
+ * @param {Game} g @param {any} op @returns {boolean}
+ */
+export function checkOp(g, op) {
+  if (!op || typeof op !== 'object') return false;
+  const id = Number.isInteger(op.id), patch = !!op.patch && typeof op.patch === 'object' && !Array.isArray(op.patch);
+  switch (op.op) {
+    case 'add': return validEvent(op.ev) && g.events.length < LIMITS.events && op.ev.id > 0 && op.ev.id < Number.MAX_SAFE_INTEGER
+      && (op.child === undefined || op.child === true) && (op.before === undefined || Number.isInteger(op.before));
+    case 'set': {
+      if (!id || !patch || ['id', 'type', 'parent', 'period'].some(k => k in op.patch)) return false;
+      const e = g.events.find(x => x.id === op.id);
+      return !e || validEvent({ ...e, ...op.patch });
+    }
+    case 'del': return id;
+    case 'open': case 'resolve': return id && OPEN.includes(op.item);
+    case 'meta': return patch && Object.keys(op.patch).every(k => k === 'period' || k === 'homeLeft')
+      && (op.patch.period === undefined || PERIODS.includes(op.patch.period)) && bool(op.patch.homeLeft);
+  }
+  return false;
+}
+
 /** Soveltaa muutoksen otteluun paikallaan. Lisätty tapahtuma on kopio, joten muutos itse ei muutu myöhemmin. @param {Game} g @param {Op} op */
 export function applyOp(g, op) {
   if (op.op === 'meta') { Object.assign(g, op.patch); return; }
@@ -240,7 +276,7 @@ export function applyOp(g, op) {
       if (at >= 0) { at++; while (at < g.events.length && g.events[at].parent === ev.parent) at++; }
     }
     g.events.splice(at < 0 ? g.events.length : at, 0, ev);
-    g.seq = Math.max(g.seq, ev.id + 1);
+    if (Math.floor(ev.id / ID_BLOCK) === Math.floor(g.seq / ID_BLOCK)) g.seq = Math.max(g.seq, ev.id + 1);
     return;
   }
   if (op.op === 'del') { g.events = g.events.filter(e => e.id !== op.id && e.parent !== op.id); return; }
