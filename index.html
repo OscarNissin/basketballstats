@@ -179,8 +179,21 @@ h2.sec{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:24px;m
 h2.sec{border-color:var(--line)}
 h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 
-.shots{display:grid;gap:12px;max-width:680px}
-.shots select{padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.shots{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;max-width:680px}
+.shots.rp{max-width:1180px}
+.rp-main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media (min-width:900px){.rp-main{grid-template-columns:minmax(0,1fr) 340px;align-items:start}.rp-main .court{max-height:calc(100vh - 270px)}}
+.shots select{padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);min-width:0;flex:1}
+.shots-head{display:flex;gap:8px;align-items:center}
+.shots-head .btn{white-space:nowrap}
+.rp-ctl{display:flex;gap:10px;align-items:center}
+.rp-ctl input{flex:1;min-width:0;accent-color:var(--ink)}
+.rp-ctl #rpPlay{min-width:7.5em}
+.rp-pos{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.rp-score{margin:0;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;font-size:24px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.rp-score .home{color:var(--home)} .rp-score .away{color:var(--away)}
+.rp-per{font-size:16px;color:var(--muted)}
+.rp-log li.cur{background:var(--warn-bg)}
 .summary{margin:0;color:var(--muted)}
 .summary b{color:var(--ink)}
 .legend{display:flex;gap:16px;font-size:14px;color:var(--muted);align-items:center}
@@ -301,6 +314,8 @@ const L = {
     stopPendingQ: n => `${n} muutosta on vielä lähettämättä. Lopetetaanko jakaminen silti?`,
     joinQ:'Liitytäänkö jaettuun otteluun? Tällä laitteella oleva ottelu korvataan. Tallenna se ensin tiedostoksi, jos haluat säilyttää sen.',
     joined:'Liitytty jaettuun otteluun', shareStopped:'Jakaminen lopetettu tällä laitteella',
+    replay:'▶ Toisto', replayStop:'Lopeta toisto', play:'▶ Toista', pause:'❚❚ Tauko', speed:'Nopeus', replayLabel:'Ottelun kohta',
+    replayPos: (i, n) => `${i} / ${n}`, replayStart:'Ottelun alku', replayHint:'Siirry aikajanalla tai toista ottelu alusta. Uusin heitto on korostettu.',
     roleLegend:'Tämän laitteen rooli', roles:{main:'Pääkirjaaja', helper:'Avustaja'},
     delegLegend:'Siirrä avustajalle', delegHint:'Valittuja jatkokysymyksiä ei kysytä pääkirjaajalla: ne avautuvat avustajalaitteella heti.',
     takeLegend:'Tämä laite täydentää', takeHint:'Siirretyt kysymykset avautuvat tällä laitteella automaattisesti. Jos avustajia on useampi, jaa kohdat niin, ettei sama kohta ole kahdella laitteella.',
@@ -373,6 +388,8 @@ const L = {
     stopPendingQ: n => `${n} changes have not been sent yet. Stop sharing anyway?`,
     joinQ:'Join the shared game? The game on this device is replaced. Save it to a file first if you want to keep it.',
     joined:'Joined the shared game', shareStopped:'Sharing stopped on this device',
+    replay:'▶ Replay', replayStop:'Stop replay', play:'▶ Play', pause:'❚❚ Pause', speed:'Speed', replayLabel:'Point in the game',
+    replayPos: (i, n) => `${i} / ${n}`, replayStart:'Start of the game', replayHint:'Move along the timeline or play the game from the start. The latest shot is highlighted.',
     roleLegend:'Role of this device', roles:{main:'Main recorder', helper:'Helper'},
     delegLegend:'Hand over to helpers', delegHint:'The selected follow-up questions are not asked on the main recorder: they open on a helper device right away.',
     takeLegend:'This device completes', takeHint:'Handed-over questions open on this device automatically. With several helpers, split the items so that no item is on two devices.',
@@ -1008,24 +1025,67 @@ function renderBox(){
     ${cmp}${table('home')}${table('away')}<p class="note legend-txt">${T.legend}</p></article>`;
 }
 
+const shotsOf = events => events.filter(e => {
+  if (e.type !== 'shot') return false;
+  if (shotFilter === 'all') return true;
+  const [t, pid] = shotFilter.split(':');
+  return e.team === t && (!pid || e.pid === pid);
+});
 function renderShots(){
   const opts = [['all',T.both],['home',S.home.name],['away',S.away.name]];
   for (const t of ['home','away']) for (const p of S[t].players) opts.push([t + ':' + p.id, pname(t, p.id) + ' (' + S[t].name + ')']);
   if (!opts.some(o => o[0] === shotFilter)) shotFilter = 'all';
-  const shots = S.events.filter(e => {
-    if (e.type !== 'shot') return false;
-    if (shotFilter === 'all') return true;
-    const [t, pid] = shotFilter.split(':');
-    return e.team === t && (!pid || e.pid === pid);
-  });
-  const m = shots.filter(s => s.made).length, t3 = shots.filter(s => s.pts === 3), m3 = t3.filter(s => s.made).length;
-  $('#view').innerHTML = `<div class="shots">
-    <select id="shotFilter">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === shotFilter ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-    <p class="summary">${T.summary(m, shots.length, pct(m, shots.length), m3, t3.length, pct(m3, t3.length))}</p>
-    ${courtSVG(shots, null, false)}
-    <div class="legend"><span>${T.legMade}</span><span>${T.legMiss}</span></div>
-  </div>`;
+  const head = `<div class="shots-head"><select id="shotFilter">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === shotFilter ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+    <button class="btn" data-act="replay" ${S.events.length ? '' : 'disabled'}>${replay ? T.replayStop : T.replay}</button></div>`;
+  if (replay) {
+    $('#view').innerHTML = `<div class="shots rp">${head}<p class="summary">${T.replayHint}</p>
+      <div class="rp-ctl"><button class="btn primary" id="rpPlay" data-act="rpplay"></button>
+        <input id="rpRange" type="range" min="0" max="${S.events.length}" step="1" aria-label="${T.replayLabel}">
+        <span id="rpPos" class="rp-pos"></span><button class="btn sm" data-act="rpspeed" aria-label="${T.speed}">${REPLAY_SPEEDS[replay.speed]}×</button></div>
+      <div id="rpBody"></div></div>`;
+    $('#rpRange').oninput = e => { pauseReplay(); replay.i = +e.target.value; replayStep(); };
+  } else {
+    const shots = shotsOf(S.events);
+    const m = shots.filter(s => s.made).length, t3 = shots.filter(s => s.pts === 3), m3 = t3.filter(s => s.made).length;
+    $('#view').innerHTML = `<div class="shots">${head}
+      <p class="summary">${T.summary(m, shots.length, pct(m, shots.length), m3, t3.length, pct(m3, t3.length))}</p>
+      ${courtSVG(shots, null, false)}
+      <div class="legend"><span>${T.legMade}</span><span>${T.legMiss}</span></div>
+    </div>`;
+  }
   $('#shotFilter').onchange = e => { shotFilter = e.target.value; renderShots(); };
+  if (replay) replayStep();
+}
+
+/* ---------- Toisto ----------
+   Ottelu tapahtuma kerrallaan: heitot ilmestyvät heittokartalle järjestyksessä, pistetilanne ja viimeisimmät tapahtumat päivittyvät.
+   Kelloa ei ole, joten tapahtumat näytetään tasaisin välein. Vain muuttuvat osat piirretään uudelleen, jotta aikajanan veto ei katkea. */
+const REPLAY_SPEEDS = [1, 3, 10];
+let replay = null, replayTimer = null;
+function startReplay(){ replay = {i:0, speed:0}; renderShots(); playReplay(); }
+function stopReplay(){ pauseReplay(); replay = null; }
+function pauseReplay(){ clearInterval(replayTimer); replayTimer = null; if (replay) replay.playing = false; }
+function playReplay(){
+  if (replay.i >= S.events.length) replay.i = 0;
+  replay.playing = true;
+  replayTimer = setInterval(() => {
+    if (!replay || tab !== 'shots') { stopReplay(); return; }
+    replay.i = Math.min(replay.i + 1, S.events.length);
+    if (replay.i >= S.events.length) pauseReplay();
+    replayStep();
+  }, 900 / REPLAY_SPEEDS[replay.speed]);
+  replayStep();
+}
+function replayStep(){
+  const n = S.events.length, i = replay.i = Math.min(replay.i, n), evs = S.events.slice(0, i), cur = evs[i - 1], st = stats({...S, events: evs});
+  $('#rpRange').max = n; $('#rpRange').value = i;
+  $('#rpPos').textContent = T.replayPos(i, n);
+  $('#rpPlay').textContent = replay.playing ? T.pause : T.play;
+  const ring = cur && shotsOf([cur]).length ? `<circle class="tapring" cx="${cur.x}" cy="${Math.min(cur.y, 1370)}" r="70"/>` : '';
+  $('#rpBody').innerHTML = `<p class="rp-score"><span class="home">${esc(S.home.name)} ${st.tot.home.pts}</span> – <span class="away">${st.tot.away.pts} ${esc(S.away.name)}</span>
+      <span class="rp-per">${cur ? T.period(cur.period) : T.replayStart}</span></p>
+    <div class="rp-main">${courtSVG(shotsOf(evs), null, false, ring)}
+    ${i ? `<ul class="log rp-log">${evs.slice(-8).reverse().map((e, k) => `<li class="${k === 0 ? 'cur' : ''} ${e.parent ? 'child' : ''}"><span class="per">${e.period.replace('Q','')}</span><span class="dot ${e.team}"></span><span class="tx">${esc(describe(e))}</span></li>`).join('')}</ul>` : ''}</div>`;
 }
 
 function logItem(e, compact){
@@ -1053,7 +1113,7 @@ function renderAll(){
 
 /* ---------- Events ---------- */
 const H = {
-  tab: d => { tab = d.v; renderAll(); window.scrollTo(0, 0); },
+  tab: d => { if (replay) stopReplay(); tab = d.v; renderAll(); window.scrollTo(0, 0); },
   lang: () => { lang = lang === 'fi' ? 'en' : 'fi'; T = L[lang]; try { localStorage.setItem(LANGKEY, lang); } catch(e){} closeSheet(); renderAll(); },
   sel: d => { const pid = d.pid || null; if (F) return answer(d.team, pid); sel = (sel && sel.team === d.team && sel.pid === pid) ? null : {team: d.team, pid}; renderAll(); },
   stat: d => action(d.v),
@@ -1088,6 +1148,9 @@ const H = {
   savefile: () => { download(new File([gameFile(S)], fileName(T.gameBase, 'json'), {type:'application/json'})); closeSheet(); },
   openfile: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = () => { if (i.files[0]) openGameFile(i.files[0]); }; i.click(); },
   share: () => shareCsv(),
+  replay: () => { if (replay) { stopReplay(); renderShots(); } else startReplay(); },
+  rpplay: () => { if (replay.playing) { pauseReplay(); replayStep(); } else playReplay(); },
+  rpspeed: (d, b) => { replay.speed = (replay.speed + 1) % REPLAY_SPEEDS.length; b.textContent = REPLAY_SPEEDS[replay.speed] + '×'; if (replay.playing) { pauseReplay(); playReplay(); } },
   sharesheet: () => shareSheet(),
   sharestart: (d, b) => startSharing(b),
   sharestop: () => stopSharing(),
