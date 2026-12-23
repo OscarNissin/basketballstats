@@ -264,7 +264,7 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate, rebOff, queue, insertChild, resolve, setResult, lineups, plusMinus, insertBefore, periodScores, checkGame, gameFile, readGameFile, LIMITS } from './src/core/game.js';
+import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate, rebOff, queue, applyOp, childOp, beforeOp, resultOps, lineups, plusMinus, periodScores, checkGame, gameFile, readGameFile, LIMITS } from './src/core/game.js';
 const KEY = 'bbstats-v1', LANGKEY = 'bbstats-lang';
 const ACTS = ['reb','stl','foul','ast'];
 
@@ -426,8 +426,9 @@ function pname(t, pid){
 let toastTimer;
 function toast(msg){ const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1800); }
 
-function add(ev){ ev.id = S.seq++; ev.period = S.period; S.events.push(ev); save(); renderAll(); return ev; }
-function removeEv(id){ S.events = S.events.filter(e => e.id !== id && e.parent !== id); save(); renderAll(); }
+// Ottelun tila muuttuu vain muutoksina (applyOp), jotta samat muutokset voi myöhemmin jakaa toiselle laitteelle.
+function commit(...ops){ for (const op of ops) applyOp(S, op); save(); renderAll(); }
+function add(ev){ const id = S.seq; commit({op:'add', ev:Object.assign(ev, {id, period:S.period})}); return S.events.find(e => e.id === id); }
 function describe(e){ const w = e.open?.includes('pid') ? S[e.team].name + ' #?' : pname(e.team, e.pid), f = T.d[e.type]; return f ? f(w, e) : w; }
 
 
@@ -528,7 +529,7 @@ function rec(ev){
 }
 function ask(o){ F = Object.assign({teams:['home','away'], skip:T.cancel}, o); renderAll(); focusIn('.ask [data-act]'); }
 function focusIn(q){ const b = document.querySelector(q); if (b) b.focus({preventScroll:true}); }
-function openItem(e, k){ e.open = [...(e.open || []), k]; save(); }
+function openItem(e, k){ commit({op:'open', id:e.id, item:k}); }
 
 // Koko kentällä napautettu puolisko antaa oletusjoukkueen (side), mutta molemmat ovat valittavissa: toisen joukkueen heittäjä
 // tarkoittaa heittoa omalta puoliskolta, jolloin paikka lasketaan sen joukkueen koriin (full = napautuskohta).
@@ -544,7 +545,7 @@ function setShooter(t, pid){
   if (F.full && t !== (F.team || F.side)) { Object.assign(F, fromFull(F.full.xf, F.full.yf, t)); F.pts = isThree(F.x, F.y) ? 3 : 2; }
   F.team = t; F.pid = pid; F.deferred = !pid;   // Joukkue = heittäjä täydennetään myöhemmin
 }
-function moveShot(pos){ Object.assign(F.ev, pos, {pts: isThree(pos.x, pos.y) ? 3 : 2}); save(); renderAll(); }
+function moveShot(pos){ commit({op:'set', id:F.ev.id, patch:Object.assign(pos, {pts: isThree(pos.x, pos.y) ? 3 : 2})}); }
 /* Muokkaus samassa paneelissa: pelaaja vaihdetaan listasta, heiton paikka kentältä; muutokset tallentuvat heti. */
 function startEdit(id){
   const e = S.events.find(x => x.id === id); if (!e) return;
@@ -554,15 +555,13 @@ function startEdit(id){
 }
 function editPlayer(t, pid){
   const e = F.ev, parent = e.parent ? S.events.find(x => x.id === e.parent) : null;
-  e.team = t; e.pid = pid;
-  if (pid) resolve(S, e.id, 'pid');
-  if (e.type === 'reb' && parent) e.off = t === parent.team;
-  save(); renderAll();
+  commit({op:'set', id:e.id, patch:Object.assign({team:t, pid}, e.type === 'reb' && parent ? {off: t === parent.team} : {})},
+    ...(pid ? [{op:'resolve', id:e.id, item:'pid'}] : []));
 }
 function editResult(made){
-  const removed = setResult(S, F.ev.id, made);
-  save(); renderAll();
-  if (removed.length) toast(T.removedLinks(removed.map(describe).join(', ')));
+  const ops = resultOps(S, F.ev.id, made), removed = ops.filter(o => o.op === 'del').map(o => describe(S.events.find(e => e.id === o.id)));
+  commit(...ops);
+  if (removed.length) toast(T.removedLinks(removed.join(', ')));
 }
 function editPanel(){
   const e = F.ev, isShot = e.type === 'shot', hasResult = isShot || e.type === 'ft';
@@ -635,17 +634,16 @@ function fillNext(){
              tov:{title:T.tovQ, teams:[other(e.team)], allowTeam:true}, fd:{title:T.fdQ, teams:[other(e.team)]}}[k];
   ask(Object.assign(q, {fill:true, ev:e, ctx:T.fillCtx(items.length, T.period(e.period), describe(e)), skip: k === 'pid' ? T.noFd : T.none,
     on:(t, pid) => { fillAnswer(e, k, t, pid); fillNext(); },
-    onSkip:() => { resolve(S, e.id, k); save(); fillNext(); },
+    onSkip:() => { commit({op:'resolve', id:e.id, item:k}); fillNext(); },
     later:() => { fillSkip.add(e.id + ':' + k); fillNext(); }}));
 }
 function fillAnswer(e, k, t, pid){
-  if (k === 'pid') e.pid = pid;
-  else {
-    const type = k === 'ast' || k === 'reb' || k === 'blk' || k === 'tov' ? k : 'fd';
-    const c = insertChild(S, e.id, Object.assign({type, team:t, pid}, k === 'reb' ? {off: t === e.team} : {}));
-    toast(describe(c));
-  }
-  resolve(S, e.id, k); save();
+  const resolved = {op:'resolve', id:e.id, item:k};
+  if (k === 'pid') { commit({op:'set', id:e.id, patch:{pid}}, resolved); return; }
+  const type = k === 'ast' || k === 'reb' || k === 'blk' || k === 'tov' ? k : 'fd';
+  const op = childOp(S, e.id, Object.assign({type, team:t, pid}, k === 'reb' ? {off: t === e.team} : {}));
+  commit(op, resolved);
+  toast(describe(S.events.find(x => x.id === op.ev.id)));
 }
 
 /* ---------- Vaihdot ----------
@@ -675,7 +673,7 @@ function benchNext(){
   while (benchQ.length) {
     const b = benchQ[0], ev = S.events.find(e => e.id === b.id), now = lineups(S).now[b.team];
     if (ev && ev.pid === b.pid && !now.includes(b.pid)) {
-      const sub = out => { benchQ.shift(); insertBefore(S, b.id, {type:'sub', team:b.team, pid:null, in:[b.pid], out}); save(); };
+      const sub = out => { benchQ.shift(); commit(beforeOp(S, b.id, {type:'sub', team:b.team, pid:null, in:[b.pid], out})); };
       return {bench:true, title:T.benchQ(pname(b.team, b.pid)), ctx:describe(ev), teams:[b.team], onlyCourt:now, skip:T.noSub,
         on:(t, pid) => { sub([pid]); toast(describe(S.events.find(e => e.type === 'sub' && e.in?.[0] === b.pid && e.out?.[0] === pid))); },
         onSkip:() => benchQ.shift(), later: now.length < 5 ? () => sub([]) : undefined, laterLabel:T.onlyIn, hint:T.benchHint};
@@ -785,7 +783,7 @@ function renderHeader(){
   $('#hdr').innerHTML = `<nav class="tabs" aria-label="${T.views}">${Object.entries(T.tabs).map(([v, l]) => `<button class="tab ${tab === v ? 'on' : ''}" data-act="tab" data-v="${v}" ${tab === v ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>
     <div class="score">${side('home')}<select id="period" aria-label="Period">${PERIODS.map(p => `<option value="${p}" ${p === S.period ? 'selected' : ''}>${T.period(p)}</option>`).join('')}</select>${side('away')}</div>
     <div class="tools"><button class="btn" data-act="menu" aria-label="${T.menu}">⋯</button></div>`;
-  $('#period').onchange = e => { S.period = e.target.value; save(); renderAll(); };
+  $('#period').onchange = e => commit({op:'meta', patch:{period:e.target.value}});
 }
 
 function rosterCol(t, st, now){
@@ -919,14 +917,14 @@ const H = {
   subok: () => subCommit(),
   edit: d => startEdit(+d.id),
   emade: d => editResult(d.v === '1'),
-  epts: d => { F.ev.pts = +d.v; save(); renderAll(); },
+  epts: d => commit({op:'set', id:F.ev.id, patch:{pts:+d.v}}),
   res: d => { F.res = d.v; if (F.pid || F.deferred) commitShot(); else { renderAll(); focusIn('.side-panel .pl:not(:disabled)'); } },
-  undo: () => { F = null; const e = S.events[S.events.length - 1]; if (!e) return; const txt = describe(e); removeEv(e.id); toast(T.undone + txt); },
+  undo: () => { F = null; const e = S.events[S.events.length - 1]; if (!e) return; const txt = describe(e); commit({op:'del', id:e.id}); toast(T.undone + txt); },
   close: () => closeSheet(),
   pts: d => { F.pts = +d.v; renderAll(); },
   fb: () => { F.fb = !F.fb; renderAll(); },
-  del: d => { F = null; removeEv(+d.id); },
-  swap: () => { S.homeLeft = !(S.homeLeft !== false); save(); renderAll(); },
+  del: d => { F = null; commit({op:'del', id:+d.id}); },
+  swap: () => commit({op:'meta', patch:{homeLeft: S.homeLeft === false}}),
   menu: () => openSheet(`<h2>${T.menu}</h2><div class="menu">
     <button class="btn" data-act="newgame">${T.newGame}</button>
     <button class="btn" data-act="savefile">${T.saveFile}</button><button class="btn" data-act="openfile">${T.openFile}</button>

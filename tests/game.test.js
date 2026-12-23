@@ -1,7 +1,7 @@
 // Laskennan testit (node --test). Vain synteettistä dataa.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other, queue, lineups, plusMinus, rebOff, insertChild, resolve, setResult, insertBefore, periodScores, gameFile, readGameFile, checkGame } from '../src/core/game.js';
+import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other, queue, lineups, plusMinus, rebOff, applyOp, childOp, beforeOp, resultOps, periodScores, gameFile, readGameFile, checkGame } from '../src/core/game.js';
 
 /** Ottelu, jossa tapahtumat annetaan ilman id:tä ja jaksoa (oletus Q1). */
 function game(events, period = 'Q1') {
@@ -158,48 +158,84 @@ test('rebOff: hyökkäyslevypallo vain oman ohiheiton tai -vapaaheiton jälkeen'
   assert.equal(rebOff(game([shot('home', 'h1', 2, false), shot('home', 'h1', 2, true)]), 'home'), false);
 });
 
-test('insertChild: täydennys emon ja sen aiempien liitosten perään, emon jaksoon', () => {
+const applyAll = (g, ops) => { for (const op of ops) applyOp(g, op); return g; };
+
+test('childOp: täydennys emon ja sen aiempien liitosten perään, emon jaksoon', () => {
   const g = game([shot('home', 'h1', 2, false, { open: ['reb'] }), { type: 'ast', team: 'home', pid: 'h2', parent: 1 }, shot('away', 'a1', 2, true)]);
   g.events[2].period = 'Q2';
-  const r = insertChild(g, 1, { type: 'reb', team: 'home', pid: 'h2', off: true });
-  assert.deepEqual(g.events.map(e => e.id), [1, 2, r.id, 3]);
-  assert.equal(r.period, 'Q1');
-  assert.equal(r.parent, 1);
-  assert.throws(() => insertChild(g, 99, { type: 'reb', team: 'home', pid: null }));
+  const op = childOp(g, 1, { type: 'reb', team: 'home', pid: 'h2', off: true });
+  applyOp(g, op);
+  assert.deepEqual(g.events.map(e => e.id), [1, 2, 4, 3]);
+  assert.equal(g.events[2].period, 'Q1');
+  assert.equal(g.events[2].parent, 1);
+  assert.equal(g.seq, 5);
+  assert.throws(() => childOp(g, 99, { type: 'reb', team: 'home', pid: null }));
 });
 
 test('resolve: aukko poistuu ja tyhjä lista katoaa; jono päivittyy', () => {
   const g = game([shot('home', null, 2, true, { open: ['pid', 'ast'] })]);
   assert.equal(stats(g).tot.home.pts, 2);
-  resolve(g, 1, 'pid');
+  applyOp(g, { op: 'resolve', id: 1, item: 'pid' });
   assert.deepEqual(g.events[0].open, ['ast']);
-  resolve(g, 1, 'ast');
+  applyOp(g, { op: 'resolve', id: 1, item: 'ast' });
   assert.equal('open' in g.events[0], false);
   assert.equal(queue(g).length, 0);
+  applyOp(g, { op: 'open', id: 1, item: 'reb' });
+  applyOp(g, { op: 'open', id: 1, item: 'reb' });
+  assert.deepEqual(g.events[0].open, ['reb']);
 });
 
-test('setResult: tuloksen korjaus poistaa sopimattomat liitokset ja aukot', () => {
+test('resultOps: tuloksen korjaus poistaa sopimattomat liitokset ja aukot', () => {
   const g = game([shot('home', 'h1', 2, false, { open: ['blk'] }), { type: 'reb', team: 'away', pid: 'a1', off: false, parent: 1 }, { type: 'foul', team: 'away', pid: 'a1', parent: 1 }]);
-  const removed = setResult(g, 1, true);
-  assert.deepEqual(removed.map(e => e.type), ['reb']);
+  const ops = resultOps(g, 1, true);
+  assert.deepEqual(ops.filter(o => o.op === 'del').map(o => o.id), [2]);
+  applyAll(g, ops);
   assert.deepEqual(g.events.map(e => e.type), ['shot', 'foul']);
   assert.equal('open' in g.events[0], false);
   assert.equal(stats(g).tot.home.pts, 2);
   assert.equal(stats(g).tot.away.dreb, 0);
   const g2 = game([shot('home', 'h1', 2, true, { open: ['ast'] }), { type: 'ast', team: 'home', pid: 'h2', parent: 1 }]);
-  assert.equal(setResult(g2, 1, false).length, 1);
+  applyAll(g2, resultOps(g2, 1, false));
   assert.equal(stats(g2).home.h2.ast, 0);
-  assert.throws(() => setResult(g2, 99, true));
+  assert.equal('open' in g2.events[0], false);
+  assert.throws(() => resultOps(g2, 99, true));
 });
 
-test('insertBefore: unohtunut vaihto ennen tilastoa, jolloin +/- ja vaihtoon tulot lasketaan oikein', () => {
+test('beforeOp: unohtunut vaihto ennen tilastoa, jolloin +/- ja vaihtoon tulot lasketaan oikein', () => {
   const g = game([{ type: 'lineup', team: 'home', pid: null, pids: ['h1'] }, shot('home', 'h2', 2, true)]);
-  const sub = insertBefore(g, 2, { type: 'sub', team: 'home', pid: null, in: ['h2'], out: ['h1'] });
+  applyOp(g, beforeOp(g, 2, { type: 'sub', team: 'home', pid: null, in: ['h2'], out: ['h1'] }));
   assert.deepEqual(g.events.map(e => e.type), ['lineup', 'sub', 'shot']);
-  assert.equal(sub.period, 'Q1');
+  assert.equal(g.events[1].period, 'Q1');
   assert.deepEqual(plusMinus(g), { 'home:h2': 2 });
   assert.deepEqual(lineups(g).entries, { 'home:h1': 1, 'home:h2': 1 });
-  assert.throws(() => insertBefore(g, 99, { type: 'sub', team: 'home', pid: null }));
+  assert.throws(() => beforeOp(g, 99, { type: 'sub', team: 'home', pid: null }));
+});
+
+test('applyOp: sama muutoslista antaa saman ottelun; toistettu lisäys ja puuttuva kohde eivät kaada', () => {
+  const ops = [
+    { op: 'add', ev: { id: 1, period: 'Q1', ...shot('home', null, 2, false), open: ['pid'] } },
+    { op: 'open', id: 1, item: 'reb' },
+    { op: 'set', id: 1, patch: { pid: 'h1' } },
+    { op: 'resolve', id: 1, item: 'pid' },
+    { op: 'meta', patch: { period: 'Q2', homeLeft: false } },
+    { op: 'add', ev: { id: 2, period: 'Q2', type: 'foul', team: 'away', pid: 'a1' } },
+    { op: 'add', child: true, ev: { id: 3, period: 'Q1', type: 'reb', team: 'away', pid: 'a1', off: false, parent: 1 } },
+    { op: 'resolve', id: 1, item: 'reb' },
+    { op: 'add', ev: { id: 2, period: 'Q2', type: 'foul', team: 'away', pid: 'a1' } },
+    { op: 'set', id: 99, patch: { pid: 'h2' } },
+    { op: 'add', before: 99, ev: { id: 4, period: 'Q2', type: 'stl', team: 'home', pid: 'h2' } },
+    { op: 'add', ev: { id: 5, period: 'Q2', type: 'tov', team: 'away', pid: null, parent: 4 } },
+    { op: 'del', id: 4 },
+  ];
+  const a = applyAll(game([]), ops), b = applyAll(game([]), structuredClone(ops));
+  assert.deepEqual(a, b);
+  assert.deepEqual(a.events.map(e => e.id), [1, 3, 2]);
+  assert.equal(a.events[0].pid, 'h1');
+  assert.equal('open' in a.events[0], false);
+  assert.equal(a.period, 'Q2');
+  assert.equal(a.homeLeft, false);
+  assert.equal(a.seq, 6);
+  assert.equal(ops[0].ev.pid, null);
 });
 
 test('isThree: heitto omalta puoliskolta (syvyys yli 1400 cm) on aina kolmonen', () => {
