@@ -1,7 +1,7 @@
 // Laskennan testit (node --test). Vain synteettistä dataa.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other, queue, lineups, plusMinus, rebOff, applyOp, childOp, beforeOp, resultOps, periodScores, gameFile, readGameFile, checkGame } from '../src/core/game.js';
+import { stats, advanced, teamFouls, pct, isThree, inPaint, parseRoster, migrate, other, queue, lineups, plusMinus, rebOff, applyOp, checkOp, ID_BLOCK, childOp, beforeOp, resultOps, periodScores, gameFile, readGameFile, checkGame } from '../src/core/game.js';
 
 /** Ottelu, jossa tapahtumat annetaan ilman id:tä ja jaksoa (oletus Q1). */
 function game(events, period = 'Q1') {
@@ -236,6 +236,40 @@ test('applyOp: sama muutoslista antaa saman ottelun; toistettu lisäys ja puuttu
   assert.equal(a.homeLeft, false);
   assert.equal(a.seq, 6);
   assert.equal(ops[0].ev.pid, null);
+});
+
+test('applyOp: toisen laitteen id-lohko ei siirrä tämän laitteen seuraavaa id:tä', () => {
+  const g = game([]);
+  applyOp(g, { op: 'add', ev: { id: 2 * ID_BLOCK + 1, period: 'Q1', type: 'foul', team: 'home', pid: 'h1' } });
+  assert.equal(g.seq, 1);
+  applyOp(g, { op: 'add', ev: { id: 3, period: 'Q1', type: 'foul', team: 'home', pid: 'h1' } });
+  assert.equal(g.seq, 4);
+  const j = game([]); j.seq = ID_BLOCK + 1;
+  applyOp(j, { op: 'add', ev: { id: 5, period: 'Q1', type: 'foul', team: 'home', pid: 'h1' } });
+  applyOp(j, { op: 'add', ev: { id: ID_BLOCK + 1, period: 'Q1', type: 'foul', team: 'home', pid: 'h1' } });
+  assert.equal(j.seq, ID_BLOCK + 2);
+});
+
+test('checkOp: toiselta laitteelta tuleva muutos tarkistetaan ennen soveltamista', () => {
+  const g = game([shot('home', 'h1', 2, true)]);
+  const ev = { id: 9, period: 'Q1', ...shot('home', 'h1', 3, false, { x: 100, y: 100 }) };
+  assert.equal(checkOp(g, { op: 'add', ev }), true);
+  assert.equal(checkOp(g, { op: 'add', ev: { ...ev, x: '<script>' } }), false);
+  assert.equal(checkOp(g, { op: 'add', ev: { ...ev, type: 'dance' } }), false);
+  assert.equal(checkOp(g, { op: 'add', ev: { ...ev, id: 1.5 } }), false);
+  assert.equal(checkOp(g, { op: 'set', id: 1, patch: { x: 200, pts: 3 } }), true);
+  assert.equal(checkOp(g, { op: 'set', id: 1, patch: { pts: 4 } }), false);
+  assert.equal(checkOp(g, { op: 'set', id: 1, patch: { made: 'yes' } }), false);
+  assert.equal(checkOp(g, { op: 'set', id: 1, patch: { type: 'ft' } }), false);
+  assert.equal(checkOp(g, { op: 'set', id: 77, patch: { pid: 'h2' } }), true);
+  assert.equal(checkOp(g, { op: 'del', id: 1 }), true);
+  assert.equal(checkOp(g, { op: 'open', id: 1, item: 'reb' }), true);
+  assert.equal(checkOp(g, { op: 'open', id: 1, item: 'x' }), false);
+  assert.equal(checkOp(g, { op: 'meta', patch: { period: 'Q3', homeLeft: false } }), true);
+  assert.equal(checkOp(g, { op: 'meta', patch: { period: 'Q9' } }), false);
+  assert.equal(checkOp(g, { op: 'meta', patch: { home: { name: 'x', players: [] } } }), false);
+  assert.equal(checkOp(g, { op: 'drop' }), false);
+  assert.equal(checkOp(g, null), false);
 });
 
 test('isThree: heitto omalta puoliskolta (syvyys yli 1400 cm) on aina kolmonen', () => {

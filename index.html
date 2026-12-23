@@ -241,6 +241,18 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 .recent .empty{padding:6px 0;font-size:14px}
 .ib{min-width:40px;min-height:36px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
 .menu{display:grid;gap:8px}
+.syncb{white-space:nowrap;display:flex;align-items:center;gap:6px}
+.syncb.ok .ic{color:var(--ok)}
+.syncb .cnt{display:none}
+@media (max-width:560px){.syncb .lbl{display:none}.syncb .cnt{display:inline}}
+.share{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.qr{width:220px;max-width:100%;background:#fff;border-radius:8px;flex:none}
+.qr svg{display:block;width:100%;height:auto}
+.sharelink{flex:1 1 240px;display:grid;gap:8px;align-content:start}
+.sharelink label{font-weight:600;font-size:15px}
+.sharelink input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
+.sharelink .btn{justify-self:start}
+.syncerr{color:var(--warn);font-weight:600}
 .menu .btn{min-height:48px;text-align:left}
 .c-label{fill:var(--maple-line);opacity:.55;font:700 80px "Barlow Condensed","Arial Narrow",sans-serif}
 .log .per{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;width:2.6em;flex:none}
@@ -263,8 +275,10 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 <div id="overlay" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
+<script src="qrcode.js"></script>
 <script type="module">
-import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate, rebOff, queue, applyOp, childOp, beforeOp, resultOps, lineups, plusMinus, periodScores, checkGame, gameFile, readGameFile, LIMITS } from './src/core/game.js';
+import { VERSION, PERIODS, KINDS, other, stats, advanced, teamFouls, pct, isThree, parseRoster, migrate, rebOff, queue, applyOp, childOp, beforeOp, resultOps, lineups, plusMinus, periodScores, checkGame, gameFile, readGameFile, LIMITS, ID_BLOCK } from './src/core/game.js';
+import * as sync from './src/app/sync.js';
 const KEY = 'bbstats-v1', LANGKEY = 'bbstats-lang';
 const ACTS = ['reb','stl','foul','ast'];
 
@@ -274,6 +288,18 @@ const L = {
     saveFile:'Tallenna ottelu tiedostoksi', openFile:'Avaa ottelu tiedostosta', gameBase:'ottelu', opened:'Ottelu avattu',
     fileNote:'Ottelu tallentuu tälle laitteelle automaattisesti. Tiedostona sen voi säilyttää pysyvästi ja avata myöhemmin tai toisella laitteella.',
     replaceQ: (h, a) => `Korvataanko tällä laitteella oleva ottelu tiedoston ottelulla (${h} – ${a})?`,
+    shareTitle:'Jaa ottelu', shareIntro:'Jaettua ottelua voi kirjata usealla laitteella yhtä aikaa. Toinen laite liittyy QR-koodilla tai linkillä.',
+    sharePrivacy:'Jaetun ottelun joukkueet, pelaajien numerot ja nimet sekä tapahtumat tallentuvat palvelimelle. Ne poistetaan, kun ottelua ei ole muutettu 30 päivään.',
+    shareStart:'Aloita jakaminen', shareStop:'Lopeta jakaminen', copyLink:'Kopioi linkki', copied:'Linkki kopioitu', linkLabel:'Liittymislinkki', qrLabel:'QR-koodi liittymislinkkiin',
+    shareLinkNote:'Kuka tahansa linkin saanut voi kirjata otteluun, joten jaa se vain kirjaajille.',
+    stopNote:'Lopetus koskee vain tätä laitetta: ottelu jää tälle laitteelle, mutta sen muutoksia ei enää jaeta. Uusi ottelu tai tiedoston avaus lopettaa jakamisen samoin.',
+    stopPendingQ: n => `${n} muutosta on vielä lähettämättä. Lopetetaanko jakaminen silti?`,
+    joinQ:'Liitytäänkö jaettuun otteluun? Tällä laitteella oleva ottelu korvataan. Tallenna se ensin tiedostoksi, jos haluat säilyttää sen.',
+    joined:'Liitytty jaettuun otteluun', shareStopped:'Jakaminen lopetettu tällä laitteella',
+    sync:{ok:'Jaettu', wait: n => `Lähettää (${n})`, offline: n => `Ei yhteyttä${n ? ' (' + n + ')' : ''}`, error:'Jakovirhe'},
+    syncErr:{network:'Ei yhteyttä palvelimeen. Muutokset lähtevät, kun yhteys palaa.', err_not_found:'Jaettua ottelua ei löydy: se on poistettu tai linkki on väärä.',
+      err_rate_limit:'Liian monta jakoa lyhyessä ajassa. Yritä myöhemmin uudelleen.', err_game_full:'Jaettu ottelu on täynnä (20 000 muutosta). Lopeta jakaminen ja jatka tällä laitteella.',
+      err_too_large:'Ottelu on liian suuri jaettavaksi.', server:'Palvelinvirhe. Yritetään uudelleen.'},
     fileErr:{format:'Tiedosto ei ole ottelutiedosto.', size:'Tiedosto on liian suuri.', newer:'Tiedosto on tehty uudemmalla versiolla: päivitä sivu ja yritä uudelleen.', invalid:'Tiedostossa on virheellisiä tietoja, joten sitä ei avattu.'},
     newGame:'Uusi ottelu', lang:'In English', undo:'↶ Kumoa', undone:'Kumottu: ', menu:'Valikko', all:'Kaikki →', recent:'Tapahtumat', views:'Näkymät',
     teamFouls:'Joukkuevirheet', tfShort:'JV', bonus:'raja täynnä',
@@ -329,6 +355,18 @@ const L = {
     saveFile:'Save game to a file', openFile:'Open game from a file', gameBase:'game', opened:'Game opened',
     fileNote:'The game is saved on this device automatically. As a file you can keep it permanently and open it later or on another device.',
     replaceQ: (h, a) => `Replace the game on this device with the game in the file (${h} – ${a})?`,
+    shareTitle:'Share game', shareIntro:'A shared game can be recorded on several devices at the same time. Another device joins with the QR code or the link.',
+    sharePrivacy:'The teams, player numbers and names, and events of a shared game are stored on the server. They are deleted when the game has not changed for 30 days.',
+    shareStart:'Start sharing', shareStop:'Stop sharing', copyLink:'Copy link', copied:'Link copied', linkLabel:'Join link', qrLabel:'QR code for the join link',
+    shareLinkNote:'Anyone with the link can record in the game, so share it only with the people recording.',
+    stopNote:'Stopping applies to this device only: the game stays on this device, but its changes are no longer shared. Starting a new game or opening a file stops sharing too.',
+    stopPendingQ: n => `${n} changes have not been sent yet. Stop sharing anyway?`,
+    joinQ:'Join the shared game? The game on this device is replaced. Save it to a file first if you want to keep it.',
+    joined:'Joined the shared game', shareStopped:'Sharing stopped on this device',
+    sync:{ok:'Shared', wait: n => `Sending (${n})`, offline: n => `Offline${n ? ' (' + n + ')' : ''}`, error:'Sharing error'},
+    syncErr:{network:'No connection to the server. Changes are sent when the connection returns.', err_not_found:'The shared game was not found: it has been deleted or the link is wrong.',
+      err_rate_limit:'Too many shared games in a short time. Try again later.', err_game_full:'The shared game is full (20,000 changes). Stop sharing and continue on this device.',
+      err_too_large:'The game is too large to share.', server:'Server error. Retrying.'},
     fileErr:{format:'This is not a game file.', size:'The file is too large.', newer:'The file was made with a newer version: reload the page and try again.', invalid:'The file contains invalid data, so it was not opened.'},
     newGame:'New game', lang:'Suomeksi', undo:'↶ Undo', undone:'Undone: ', menu:'Menu', all:'All →', recent:'Events', views:'Views',
     teamFouls:'Team fouls', tfShort:'TF', bonus:'bonus',
@@ -427,8 +465,10 @@ let toastTimer;
 function toast(msg){ const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1800); }
 
 // Ottelun tila muuttuu vain muutoksina (applyOp), jotta samat muutokset voi myöhemmin jakaa toiselle laitteelle.
-function commit(...ops){ for (const op of ops) applyOp(S, op); save(); renderAll(); }
+function commit(...ops){ for (const op of ops) { applyOp(S, op); sync.record(op); } save(); renderAll(); kick(); }
 function add(ev){ const id = S.seq; commit({op:'add', ev:Object.assign(ev, {id, period:S.period})}); return S.events.find(e => e.id === id); }
+// Kumoa poistaa tämän laitteen viimeisimmän kirjauksen (jaetussa ottelussa id:n lohko kertoo laitteen).
+function lastOwn(){ return S.events.findLast(e => Math.floor(e.id / ID_BLOCK) === Math.floor(S.seq / ID_BLOCK)); }
 function describe(e){ const w = e.open?.includes('pid') ? S[e.team].name + ' #?' : pname(e.team, e.pid), f = T.d[e.type]; return f ? f(w, e) : w; }
 
 
@@ -735,7 +775,9 @@ function setupSave(){
   S = {v:VERSION, started:new Date().toISOString(), home:{name: $('#n-home').value.trim() || T.homeDef, players: parse('home')},
        away:{name: $('#n-away').value.trim() || T.awayDef, players: parse('away')},
        period:'Q1', events:[], seq:1};
-  sel = null; tab = 'game'; save(); closeSheet(); renderAll();
+  sel = null; tab = 'game'; save(); closeSheet();
+  if (sync.shared()) { sync.stop(); toast(T.shareStopped); }
+  renderAll();
 }
 
 function csvText(){
@@ -765,7 +807,7 @@ function openGameFile(file){
     try { g = readGameFile(text); } catch (e) { return fail(e.message); }
     if (S.events.length && !confirm(T.replaceQ(g.home.name, g.away.name))) return;
     S = g; F = null; sel = null; benchQ = []; fillSkip = null; tab = 'game';
-    save(); closeSheet(); renderAll(); toast(T.opened);
+    sync.stop(); save(); closeSheet(); renderAll(); toast(T.opened);
   }, () => fail('format'));
 }
 function shareCsv(){
@@ -775,6 +817,56 @@ function shareCsv(){
 const pad = n => String(n).padStart(2, '0');
 function fmtDateTime(iso){ const d = new Date(iso); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 
+/* ---------- Jakaminen ----------
+   Muutokset lähetetään heti kirjauksen jälkeen ja toisten muutokset haetaan 2 s välein, kun sivu on näkyvissä (src/app/sync.js).
+   Liittymislinkin avain on #-osassa, joten se ei lähde palvelimelle sivun latauksessa. */
+const joinLink = () => location.origin + location.pathname + '#jaa=' + sync.token();
+const syncErrText = code => T.syncErr[code] || T.syncErr.server;
+function shareSheet(){
+  if (!sync.shared()) return openSheet(`<h2>${T.shareTitle}</h2><p>${T.shareIntro}</p><p class="note">${T.sharePrivacy}</p>
+    <div class="sheet-foot"><button class="btn" data-act="close">${T.cancel}</button><button class="btn primary" data-act="sharestart">${T.shareStart}</button></div>`);
+  const link = joinLink(), s = sync.getStatus();
+  let qr = '';
+  try { const q = qrcode(0, 'M'); q.addData(link); q.make(); qr = q.createSvgTag({cellSize:4, margin:16, scalable:true}); } catch (e) { qr = ''; }
+  openSheet(`<h2>${T.shareTitle}</h2>
+    <div class="share"><div class="qr" role="img" aria-label="${T.qrLabel}">${qr}</div>
+      <div class="sharelink"><label for="shareLink">${T.linkLabel}</label><input id="shareLink" readonly value="${esc(link)}">
+        <button class="btn" data-act="copylink">${T.copyLink}</button><p class="note">${T.shareLinkNote}</p>
+        ${s.state !== 'ok' ? `<p class="note syncerr">⚠ ${esc(syncErrText(s.code))}</p>` : ''}</div></div>
+    <p class="note">${T.sharePrivacy} ${T.stopNote}</p>
+    <div class="sheet-foot"><button class="btn" data-act="sharestop">${T.shareStop}</button><button class="btn primary" data-act="close">${T.close}</button></div>`);
+}
+function startSharing(b){
+  b.disabled = true;
+  sync.share(S).then(() => { shareSheet(); updateTools(); }, e => { b.disabled = false; toast(syncErrText(e.message)); });
+}
+function stopSharing(){
+  const n = sync.pendingCount();
+  if (n && !confirm(T.stopPendingQ(n))) return;
+  sync.stop(); closeSheet(); renderAll(); toast(T.shareStopped);
+}
+async function joinShared(tok, fresh){
+  if (!fresh && S.events.length && !confirm(T.joinQ)) return;
+  try {
+    S = await sync.join(tok); F = null; sel = null; benchQ = []; fillSkip = null; tab = 'game';
+    save(); closeSheet(); renderAll(); toast(T.joined);
+  } catch (e) {
+    toast(syncErrText(e.message));
+    if (fresh) setupSheet();
+  }
+}
+let kickTimer;
+function kick(){ if (!sync.shared()) return; clearTimeout(kickTimer); kickTimer = setTimeout(syncTick, 300); }
+async function syncTick(){
+  const g = await sync.tick();
+  if (!g) { updateTools(); return; }
+  S = g; save();
+  if (F && F.ev) { F.ev = S.events.find(e => e.id === F.ev.id); if (!F.ev) F = null; }
+  renderAll();
+}
+setInterval(() => { if (sync.shared() && !document.hidden) syncTick(); }, 2000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+
 /* ---------- Rendering ---------- */
 function renderHeader(){
   const st = stats(S);
@@ -782,9 +874,22 @@ function renderHeader(){
     return `<div class="side ${t}"><span class="tn">${esc(S[t].name)}</span><span class="sc">${st.tot[t].pts}</span><span class="tf ${f >= 4 ? 'bonus' : ''}" title="${tf}" aria-label="${tf}">${T.tfShort} ${f}</span></div>`; };
   $('#hdr').innerHTML = `<nav class="tabs" aria-label="${T.views}">${Object.entries(T.tabs).map(([v, l]) => `<button class="tab ${tab === v ? 'on' : ''}" data-act="tab" data-v="${v}" ${tab === v ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>
     <div class="score">${side('home')}<select id="period" aria-label="Period">${PERIODS.map(p => `<option value="${p}" ${p === S.period ? 'selected' : ''}>${T.period(p)}</option>`).join('')}</select>${side('away')}</div>
-    <div class="tools"><button class="btn" data-act="menu" aria-label="${T.menu}">⋯</button></div>`;
+    <div class="tools">${toolsHtml()}</div>`;
   $('#period').onchange = e => commit({op:'meta', patch:{period:e.target.value}});
 }
+
+function toolsHtml(){
+  let badge = '';
+  if (sync.shared()) {
+    const s = sync.getStatus(), n = sync.pendingCount();
+    const [cls, icon, label] = s.state === 'error' ? ['warn', '⚠', T.sync.error] : s.state === 'offline' ? ['warn', '⚠', T.sync.offline(n)]
+      : n ? ['', '⇅', T.sync.wait(n)] : ['ok', '●', T.sync.ok];
+    // Kapealla näytöllä vain kuvake (ja lähettämättömien määrä); koko teksti saavutettavana nimenä
+    badge = `<button class="btn syncb ${cls}" data-act="sharesheet" aria-label="${label}" title="${label}"><span class="ic" aria-hidden="true">${icon}</span><span class="lbl" aria-hidden="true">${label}</span>${n ? `<span class="cnt" aria-hidden="true">${n}</span>` : ''}</button>`;
+  }
+  return badge + `<button class="btn" data-act="menu" aria-label="${T.menu}">⋯</button>`;
+}
+function updateTools(){ const el = $('#hdr .tools'); if (el) el.innerHTML = toolsHtml(); }
 
 function rosterCol(t, st, now){
   const live = F && F.teams.includes(t), court = hasLineup(t) ? now[t] : [];
@@ -887,7 +992,7 @@ function logItem(e, compact){
 function recentCard(n){
   const items = S.events.slice(-n).reverse().map(e => logItem(e, true)).join('');
   return `<section class="recent" aria-labelledby="recent-h"><div class="rh"><h2 id="recent-h">${T.recent}</h2><div>
-    ${openCount() ? `<button class="btn sm warn" data-act="fill">${T.queueBtn(openCount())}</button>` : ''}<button class="btn sm" data-act="undo" ${S.events.length ? '' : 'disabled'}>${T.undo}</button><button class="btn sm" data-act="tab" data-v="log">${T.all}</button></div></div>
+    ${openCount() ? `<button class="btn sm warn" data-act="fill">${T.queueBtn(openCount())}</button>` : ''}<button class="btn sm" data-act="undo" ${lastOwn() ? '' : 'disabled'}>${T.undo}</button><button class="btn sm" data-act="tab" data-v="log">${T.all}</button></div></div>
     ${items ? `<ul class="log">${items}</ul>` : `<p class="empty">${T.logEmpty}</p>`}</section>`;
 }
 function renderLog(){
@@ -919,7 +1024,7 @@ const H = {
   emade: d => editResult(d.v === '1'),
   epts: d => commit({op:'set', id:F.ev.id, patch:{pts:+d.v}}),
   res: d => { F.res = d.v; if (F.pid || F.deferred) commitShot(); else { renderAll(); focusIn('.side-panel .pl:not(:disabled)'); } },
-  undo: () => { F = null; const e = S.events[S.events.length - 1]; if (!e) return; const txt = describe(e); commit({op:'del', id:e.id}); toast(T.undone + txt); },
+  undo: () => { F = null; const e = lastOwn(); if (!e) return; const txt = describe(e); commit({op:'del', id:e.id}); toast(T.undone + txt); },
   close: () => closeSheet(),
   pts: d => { F.pts = +d.v; renderAll(); },
   fb: () => { F.fb = !F.fb; renderAll(); },
@@ -927,6 +1032,7 @@ const H = {
   swap: () => commit({op:'meta', patch:{homeLeft: S.homeLeft === false}}),
   menu: () => openSheet(`<h2>${T.menu}</h2><div class="menu">
     <button class="btn" data-act="newgame">${T.newGame}</button>
+    <button class="btn" data-act="sharesheet">${T.shareTitle}</button>
     <button class="btn" data-act="savefile">${T.saveFile}</button><button class="btn" data-act="openfile">${T.openFile}</button>
     <p class="note">${T.fileNote}</p>
     <button class="btn" data-act="lang" lang="${lang === 'fi' ? 'en' : 'fi'}">${T.lang}</button></div>
@@ -938,6 +1044,10 @@ const H = {
   savefile: () => { download(new File([gameFile(S)], fileName(T.gameBase, 'json'), {type:'application/json'})); closeSheet(); },
   openfile: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = () => { if (i.files[0]) openGameFile(i.files[0]); }; i.click(); },
   share: () => shareCsv(),
+  sharesheet: () => shareSheet(),
+  sharestart: (d, b) => startSharing(b),
+  sharestop: () => stopSharing(),
+  copylink: () => navigator.clipboard.writeText(joinLink()).then(() => toast(T.copied), () => $('#shareLink').select()),
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
@@ -950,7 +1060,14 @@ document.addEventListener('keydown', e => {
 });
 
 FULL_MQ.addEventListener('change', () => { if (tab === 'game') renderAll(); });
-if (!S) { S = blank(); renderAll(); setupSheet(); } else renderAll();
+const joinTok = (location.hash.match(/^#jaa=([A-Za-z0-9_-]{43})$/) || [])[1];
+if (joinTok) history.replaceState(null, '', location.pathname + location.search);
+const fresh = !S;
+if (!S) S = blank();
+renderAll();
+if (joinTok && joinTok !== sync.token()) joinShared(joinTok, fresh);
+else if (fresh) setupSheet();
+else kick();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
