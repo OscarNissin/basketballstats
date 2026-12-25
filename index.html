@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Koripallotilastot</title>
+<meta name="description" content="Ottelutilastot kentän laidalta: heitot kenttäkartalle, tilastot heti ja tiedostona.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Koripallotilastot">
+<meta property="og:description" content="Ottelutilastot kentän laidalta: heitot kenttäkartalle, tilastot heti ja tiedostona.">
+<meta property="og:url" content="https://stats.pilke.dev/">
+<meta property="og:image" content="https://stats.pilke.dev/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="fi_FI">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -317,6 +328,7 @@ const L = {
     fileNote:'Ottelu tallentuu tälle laitteelle automaattisesti. Tiedostona sen voi säilyttää pysyvästi ja avata myöhemmin tai toisella laitteella.',
     replaceQ: (h, a) => `Korvataanko tällä laitteella oleva ottelu tiedoston ottelulla (${h} – ${a})?`,
     shareTitle:'Jaa ottelu', shareIntro:'Jaettua ottelua voi kirjata usealla laitteella yhtä aikaa. Toinen laite liittyy QR-koodilla tai linkillä.',
+    privacy:'Tietosuoja', feedback:'Palaute',
     sharePrivacy:'Jaetun ottelun joukkueet, pelaajien numerot ja nimet sekä tapahtumat tallentuvat palvelimelle. Ne poistetaan, kun ottelua ei ole muutettu 30 päivään.',
     shareStart:'Aloita jakaminen', shareStop:'Lopeta jakaminen', copyLink:'Kopioi linkki', copied:'Linkki kopioitu', linkLabel:'Liittymislinkki', qrLabel:'QR-koodi liittymislinkkiin',
     shareLinkNote:'Kuka tahansa linkin saanut voi kirjata otteluun, joten jaa se vain kirjaajille.',
@@ -393,6 +405,7 @@ const L = {
     fileNote:'The game is saved on this device automatically. As a file you can keep it permanently and open it later or on another device.',
     replaceQ: (h, a) => `Replace the game on this device with the game in the file (${h} – ${a})?`,
     shareTitle:'Share game', shareIntro:'A shared game can be recorded on several devices at the same time. Another device joins with the QR code or the link.',
+    privacy:'Privacy', feedback:'Feedback',
     sharePrivacy:'The teams, player numbers and names, and events of a shared game are stored on the server. They are deleted when the game has not changed for 30 days.',
     shareStart:'Start sharing', shareStop:'Stop sharing', copyLink:'Copy link', copied:'Link copied', linkLabel:'Join link', qrLabel:'QR code for the join link',
     shareLinkNote:'Anyone with the link can record in the game, so share it only with the people recording.',
@@ -1170,7 +1183,8 @@ const H = {
     <button class="btn" data-act="sharesheet">${T.shareTitle}</button>
     <button class="btn" data-act="savefile">${T.saveFile}</button><button class="btn" data-act="openfile">${T.openFile}</button>
     <p class="note">${T.fileNote}</p>
-    <button class="btn" data-act="lang" lang="${lang === 'fi' ? 'en' : 'fi'}">${T.lang}</button></div>
+    <button class="btn" data-act="lang" lang="${lang === 'fi' ? 'en' : 'fi'}">${T.lang}</button>
+    <p class="note"><a href="https://pilke.dev/tietosuoja#${lang === 'fi' ? 'tilastot' : 'stats'}" target="_blank" rel="noopener">${T.privacy}</a> · ${T.feedback}: <a href="mailto:oscar@pilke.dev">oscar@pilke.dev</a></p></div>
     <div class="sheet-foot"><button class="btn" data-act="close">${T.close}</button></div>`),
   newgame: () => setupSheet(),
   endgame: () => { closeSheet(); tab = 'game'; commit({op:'meta', patch:{ended: new Date().toISOString()}}); window.scrollTo(0, 0); },
