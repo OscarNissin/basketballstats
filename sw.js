@@ -1,5 +1,5 @@
 // Koripallotilastot offline cache. Change the version when you want to force a refresh.
-const CACHE = 'tilastot-v6';
+const CACHE = 'tilastot-v7';
 // Ei './index.html': Cloudflare ohjaa sen osoitteeseen './', eikä ohjattua vastausta voi käyttää sivun latauksessa.
 const FILES = ['./', './src/core/game.js', './src/app/sync.js', './src/app/config.js', './qrcode.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 

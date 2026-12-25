@@ -6,3 +6,5 @@
 tests
 tools
 .gitignore
+wrangler.jsonc
+.wrangler
