@@ -6,5 +6,7 @@
     "directory": "./",
     // Tuntematon osoite: 404.html
     "not_found_handling": "404-page"
-  }
+  },
+  // PR-haarojen esikatselu (wrangler preview) vaatii lohkon, tyhjä riittää
+  "previews": {}
 }
