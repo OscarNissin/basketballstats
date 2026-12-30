@@ -90,6 +90,8 @@ main#view{max-width:1400px;margin:auto;padding:12px}
 .side-panel{display:grid;gap:14px;min-width:0}
 .court{display:block;width:100%;height:auto;border-radius:10px}
 #mainCourt{cursor:crosshair;touch-action:manipulation}
+/* Pystynäyttö: puolikenttä (1500 × 1400) enintään niin korkea, että painikkeet ja pelaajat mahtuvat sen alle */
+@media (max-width:899px){#mainCourt{--ch:max(240px,29vh,100vh - 790px);--ch:max(240px,29dvh,100dvh - 790px);width:min(100%,var(--ch) * 1500 / 1400);margin-inline:auto}}
 .c-floor{fill:var(--maple)}
 .c-paint{fill:var(--paint)}
 .c-lines{fill:none;stroke:var(--maple-line);stroke-width:6}
@@ -110,11 +112,12 @@ main#view{max-width:1400px;margin:auto;padding:12px}
 .askhint{margin:0;font-size:14px;color:var(--muted)}
 .askopts{display:flex;gap:6px;align-items:center}
 .askopts>*{white-space:nowrap}
-@media (max-width:899px){.acts,.ask{height:auto;min-height:212px}.askopts{flex-wrap:wrap}.askopts select{min-width:8em}.bigrow3 .big{min-height:84px}}
+@media (max-width:899px){.acts,.ask{height:auto;min-height:192px}.askopts{flex-wrap:wrap}.askopts select{min-width:8.4em}.bigrow3 .big{min-height:72px}}
 .askopts .seg{margin:0;gap:4px}.askopts .segb{padding:6px 12px;min-height:36px}
 .askopts select{min-width:0;flex:1}
 .askopts select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:36px}
 .askopts .chip{padding:6px 12px;min-height:36px}
+@media (max-width:420px){.askopts .segb{padding:6px 9px}.askopts .chip{padding:6px 8px;font-size:14px}.askopts select{padding:6px 4px}}
 .bigrow3{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;min-height:0}
 .bigrow3 .big{padding:4px;font-size:26px}
 .big.blkd{background:var(--ink);color:var(--surface)}
@@ -142,13 +145,16 @@ main#view{max-width:1400px;margin:auto;padding:12px}
 .rosters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}
 .tname{margin:0 0 6px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:21px;font-weight:700;padding-left:8px;border-left:5px solid;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tname.home{border-color:var(--home)} .tname.away{border-color:var(--away)}
-.pl{display:grid;grid-template-columns:2.2em minmax(0,1fr);column-gap:6px;width:100%;text-align:left;padding:7px 8px;margin-bottom:5px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
-.pl b{grid-row:span 2;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:25px;line-height:1.1;align-self:center}
+/* Numero ja pisteet ylärivillä, nimi koko leveydellä niiden alla (enintään kaksi riviä) */
+.plist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pl{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;column-gap:6px;width:100%;text-align:left;padding:5px 8px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.pl b{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:25px;line-height:1.1;align-self:center}
 .pl.home b{color:var(--home)} .pl.away b{color:var(--away)}
-.pl .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pl .ln{font-size:13px;color:var(--muted)}
-.pl.teamb{border-style:dashed;grid-template-columns:minmax(0,1fr)}
-.pl.teamb b{grid-row:auto;font-size:19px}
+.pl .nm{grid-column:1/-1;order:1;font-weight:600;font-size:15px;line-height:1.2;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.pl .ln{font-size:13px;color:var(--muted);align-self:center;text-align:right;white-space:nowrap}
+.pl.teamb{grid-column:1/-1;border-style:dashed}
+.pl.teamb b{font-size:19px}
+.pl.teamb .ln{display:none}
 .pl.on{background:var(--sel);border-color:var(--sel);color:#17202B}
 .pl.on b,.pl.on .ln{color:#17202B}
 .pl.out .nm{text-decoration:line-through}
@@ -261,10 +267,6 @@ h2.sec.home{border-color:var(--home)} h2.sec.away{border-color:var(--away)}
 }
 .courthead{display:flex;gap:12px;align-items:center;justify-content:space-between}
 .full .rosters{margin-top:0}
-.full .plist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.full .pl{margin-bottom:0;padding:5px 8px}
-.full .pl.teamb{grid-column:1/-1}
-.full .pl.teamb .ln{display:none}
 .recent{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
 .recent .rh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
 .recent h2{margin:0;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:18px}
